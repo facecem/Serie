@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Studie 01 – Die ersten Schläge</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#1b1d22; --panel:#262931; --fg:#e8e8ea; --mut:#9a9ca3; --acc:#e0b03c; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.45 system-ui, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 18px; margin: 4px 0 12px; }
+  canvas { width:100%; height:auto; display:block; border-radius:6px; background:#bebebe; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0; }
+  button, select { background:var(--panel); color:var(--fg); border:1px solid #3a3d47; border-radius:4px; padding:5px 10px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  label { color:var(--mut); display:flex; gap:4px; align-items:center; cursor:pointer; }
+  #slider { flex:1; min-width:200px; }
+  #info { font-variant-numeric: tabular-nums; color:var(--mut); min-width: 190px; }
+  #beat { color:var(--acc); font-weight:600; }
+  .marks { position:relative; height:10px; margin:-4px 0 6px; }
+  .marks i { position:absolute; width:2px; height:10px; background:#555; }
+  .marks i.fx { background:var(--acc); }
+  details { background:var(--panel); border-radius:6px; padding:8px 12px; margin-top:12px; }
+  summary { cursor:pointer; font-weight:600; }
+  table { border-collapse:collapse; width:100%; margin-top:6px; }
+  td, th { text-align:left; padding:3px 6px; border-bottom:1px solid #333; vertical-align:top; }
+  th { color:var(--mut); font-weight:500; }
+</style>
+</head>
+<body>
+<main>
+<h1>Studie 01 – Die ersten Schläge (Bild 1–117 @ 24 fps)</h1>
+<canvas id="cv" width="854" height="480"></canvas>
+<div class="marks" id="marks"></div>
+<div class="bar">
+  <button id="play">▶ Play</button>
+  <button id="prev">◀ Bild</button>
+  <button id="next">Bild ▶</button>
+  <input id="slider" type="range" min="1" max="117" value="1">
+  <span id="info"></span>
+</div>
+<div class="bar">
+  <label>Tempo <select id="speed"><option value="1">1×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option><option value="0.1">0.1×</option></select></label>
+  <label><input type="checkbox" id="loop" checked> Loop</label>
+  <label><input type="checkbox" id="onion"> Zwiebelhaut (±2 Bilder)</label>
+  <label><input type="checkbox" id="joints"> Gelenke</label>
+  <label><input type="checkbox" id="keysOnly"> Nur Keyframes (ohne Zwischenbilder)</label>
+  <label><input type="checkbox" id="fxOff"> Effekte aus</label>
+  <label><input type="checkbox" id="shadowOff"> Schatten aus</label>
+</div>
+<div>Aktueller Beat: <span id="beat"></span></div>
+
+<details open>
+<summary>Wie das gebaut ist</summary>
+<p>Jede Figur ist ein Skelett aus 11 Punkten: Kopf, Hals, Hüfte, je 2 Arme (Ellbogen, Hand) und 2 Beine (Knie, Fuß).
+Die Posen wurden an den markierten Bildern (graue Striche unter dem Bild) aus dem Original abgelesen; alle Bilder dazwischen werden interpoliert.
+In ruhigen Phasen liegen die Keys weit auseinander (mit Ease-in/out), in der Action alle 2 Bilder (linear) – genau das ist das Rezept des Originals:
+<b>lange, ruhige Vorbereitung → extrem schnelle Aktion auf Einsen/Zweien → kurzes Halten beim Treffer</b>.</p>
+<p>Smears entstehen automatisch: Bewegt sich eine Hand oder ein Fuß zwischen zwei Bildern stark, werden halbtransparente Kopien aus dem vorigen Bild bis zum aktuellen gezeichnet (Bewegungsunschärfe). Gelbe Striche markieren Bilder mit Effekten (Glow, Funken, Staub).</p>
+</details>
+
+<details>
+<summary>Beat-Liste</summary>
+<table id="beats"><tr><th>Bilder</th><th>Was passiert</th><th>Technik</th></tr></table>
+</details>
+</main>
+
+<script>
+// ---------------------------------------------------------------
+// Skelett: [kopf, hals, hüfte, ellbogen1, hand1, ellbogen2, hand2, knie1, fuß1, knie2, fuß2]
+// Arm/Bein 1 = vordere (zum Gegner), 2 = hintere – gemessen in Original-Pixeln (854×480)
+// ---------------------------------------------------------------
+const J = ['head','neck','hip','e1','h1','e2','h2','k1','f1','k2','f2'];
+const P = (head,neck,hip,e1,h1,e2,h2,k1,f1,k2,f2) => ({head,neck,hip,e1,h1,e2,h2,k1,f1,k2,f2});
+
+// ease: 'io' = ease in/out (ruhige Phasen), 'lin' = linear (Action)
+const GREY = [
+  [1,  'io',  P([258,194],[248,214],[231,285],[217,250],[210,280],[248,245],[254,282],[215,322],[186,368],[245,330],[237,377])],
+  [12, 'io',  P([285,190],[277,210],[268,285],[258,245],[247,280],[290,240],[300,272],[250,330],[230,378],[272,330],[285,377])],
+  [18, 'io',  P([300,215],[292,235],[280,292],[262,255],[262,280],[318,258],[335,282],[245,325],[228,372],[305,322],[335,373])],
+  [24, 'io',  P([308,244],[300,264],[283,301],[258,254],[265,278],[325,272],[343,290],[240,322],[230,366],[318,320],[352,367])],
+  [60, 'io',  P([309,248],[300,268],[283,302],[252,265],[268,287],[335,272],[345,288],[240,325],[222,368],[318,323],[352,369])],
+  [80, 'io',  P([308,250],[300,270],[284,302],[255,268],[268,288],[332,272],[338,287],[240,325],[222,368],[318,323],[352,369])],
+  [82, 'lin', P([315,237],[305,257],[298,295],[272,258],[284,264],[330,265],[338,282],[252,312],[236,368],[325,320],[342,368])],
+  [84, 'lin', P([357,212],[358,234],[360,298],[345,250],[372,240],[372,262],[380,250],[330,335],[300,370],[395,335],[420,368])],
+  [86, 'lin', P([362,210],[360,232],[362,298],[365,248],[378,250],[370,265],[365,270],[340,338],[325,378],[393,330],[400,378])],
+  [88, 'lin', P([358,205],[357,230],[360,295],[345,250],[373,236],[366,250],[388,240],[348,330],[340,370],[385,325],[385,372])],
+  [90, 'lin', P([337,208],[344,230],[352,292],[330,250],[322,262],[350,255],[340,265],[330,320],[340,368],[378,315],[388,368])],
+  [92, 'lin', P([342,225],[350,248],[355,300],[320,258],[300,268],[365,240],[378,213],[325,325],[305,375],[378,320],[395,370])],
+  [94, 'lin', P([358,218],[360,240],[360,300],[330,255],[300,262],[380,250],[386,240],[320,330],[273,378],[378,320],[395,378])],
+  [96, 'lin', P([362,220],[360,242],[360,295],[392,248],[418,250],[335,245],[330,222],[318,335],[290,378],[380,325],[395,372])],
+  [98, 'lin', P([420,228],[398,248],[357,308],[432,282],[462,288],[370,258],[376,275],[305,340],[270,370],[395,330],[400,368])],
+  [100,'lin', P([420,240],[405,256],[375,297],[440,282],[455,282],[355,265],[348,280],[320,340],[282,365],[380,320],[378,368])],
+  [102,'lin', P([425,243],[402,265],[366,305],[420,276],[432,272],[372,272],[398,290],[330,340],[300,370],[385,320],[380,370])],
+  [104,'lin', P([432,210],[425,232],[372,300],[395,255],[425,262],[400,262],[418,268],[330,342],[318,370],[385,320],[380,370])],
+  [106,'lin', P([387,213],[380,238],[369,288],[412,240],[434,237],[358,250],[353,245],[340,330],[305,370],[378,320],[380,368])],
+  [108,'lin', P([370,228],[365,250],[362,300],[350,262],[351,268],[390,256],[387,266],[325,330],[300,368],[385,320],[395,370])],
+  [110,'lin', P([390,232],[384,255],[360,300],[365,272],[346,272],[405,258],[420,255],[310,326],[285,368],[380,325],[395,370])],
+  [112,'lin', P([388,230],[384,252],[360,305],[415,245],[440,228],[375,268],[360,265],[330,326],[290,370],[378,325],[390,370])],
+  [114,'lin', P([385,218],[380,240],[352,295],[408,244],[420,232],[360,262],[340,265],[300,330],[265,368],[380,325],[390,368])],
+  [116,'lin', P([390,210],[385,232],[350,290],[400,245],[415,240],[355,245],[340,250],[300,330],[280,358],[378,320],[390,360])],
+  [117,'lin', P([395,215],[385,238],[360,290],[405,245],[420,235],[355,250],[345,250],[325,330],[290,360],[380,320],[395,360])],
+];
+
+const BLACK = [
+  [1,  'io',  P([530,193],[537,213],[527,285],[545,242],[535,278],[543,245],[532,280],[530,330],[530,376],[532,330],[534,376])],
+  [40, 'io',  P([527,193],[535,213],[527,285],[543,242],[533,278],[541,245],[530,280],[528,330],[528,376],[530,330],[532,376])],
+  [44, 'io',  P([516,193],[522,213],[518,287],[528,245],[515,280],[532,245],[526,282],[512,330],[505,377],[522,330],[530,377])],
+  [48, 'io',  P([502,193],[507,213],[506,288],[512,245],[500,282],[517,245],[515,284],[500,320],[490,378],[512,330],[523,378])],
+  [52, 'io',  P([485,193],[490,213],[488,288],[494,245],[484,284],[500,245],[497,282],[480,330],[478,378],[492,330],[500,378])],
+  [56, 'io',  P([466,194],[472,214],[468,290],[466,255],[460,290],[487,250],[483,280],[465,330],[460,378],[472,330],[478,378])],
+  [60, 'lin', P([440,213],[452,232],[457,282],[428,250],[402,262],[465,240],[480,226],[420,330],[397,370],[468,320],[473,368])],
+  [64, 'io',  P([465,236],[468,258],[472,305],[418,275],[403,257],[485,270],[470,265],[420,320],[390,368],[495,335],[518,368])],
+  [72, 'io',  P([450,236],[460,256],[468,305],[430,268],[402,262],[480,272],[470,262],[420,320],[390,367],[497,335],[512,368])],
+  [80, 'lin', P([452,255],[462,278],[464,320],[432,287],[402,293],[490,282],[485,258],[420,330],[387,370],[500,330],[520,368])],
+  [82, 'lin', P([450,255],[468,272],[478,305],[428,265],[402,268],[495,270],[515,280],[425,325],[408,368],[500,335],[540,370])],
+  [84, 'lin', P([455,208],[445,234],[468,318],[425,255],[398,246],[478,262],[475,245],[475,340],[482,368],[505,335],[520,352])],
+  [86, 'lin', P([460,218],[462,240],[461,302],[445,265],[420,262],[470,240],[490,236],[433,325],[455,362],[480,345],[500,380])],
+  [88, 'lin', P([455,212],[458,232],[455,300],[450,260],[462,245],[458,270],[465,258],[430,335],[415,368],[482,335],[498,375])],
+  [90, 'lin', P([440,222],[450,240],[460,295],[410,225],[360,224],[482,243],[482,243],[420,330],[395,370],[495,330],[520,370])],
+  [92, 'lin', P([470,232],[475,255],[478,305],[430,238],[395,240],[500,236],[505,255],[440,320],[410,375],[505,330],[538,375])],
+  [94, 'lin', P([460,225],[465,245],[470,300],[425,240],[395,232],[490,250],[497,262],[430,325],[410,378],[495,330],[540,378])],
+  [96, 'lin', P([465,218],[470,240],[470,300],[445,262],[430,250],[480,255],[452,268],[428,325],[415,375],[490,320],[540,375])],
+  [98, 'lin', P([435,230],[448,250],[475,300],[430,285],[412,293],[470,275],[455,295],[435,330],[420,365],[500,335],[528,365])],
+  [100,'lin', P([455,248],[470,262],[480,300],[445,285],[430,290],[500,270],[495,300],[465,320],[460,365],[500,320],[512,368])],
+  [102,'lin', P([445,245],[460,260],[480,300],[440,280],[438,285],[505,275],[495,295],[445,320],[455,370],[490,330],[500,370])],
+  [104,'lin', P([450,240],[465,258],[482,300],[445,270],[432,280],[510,265],[505,282],[450,320],[458,370],[495,330],[510,370])],
+  [106,'lin', P([468,218],[472,240],[478,295],[450,258],[428,262],[500,255],[502,283],[440,315],[418,370],[485,330],[520,375])],
+  [108,'lin', P([476,210],[470,232],[465,295],[445,255],[432,242],[500,258],[482,272],[430,320],[412,368],[465,345],[510,370])],
+  [110,'lin', P([475,230],[470,250],[455,302],[445,265],[450,255],[500,265],[505,278],[435,325],[400,368],[490,330],[525,370])],
+  [112,'lin', P([497,227],[490,248],[470,300],[455,258],[432,265],[505,258],[505,262],[425,330],[400,370],[480,330],[520,370])],
+  [114,'lin', P([495,228],[485,250],[462,300],[455,262],[432,272],[505,250],[508,255],[420,335],[385,368],[500,335],[530,370])],
+  [116,'lin', P([500,240],[480,258],[455,300],[440,270],[437,280],[490,275],[490,270],[420,335],[395,355],[490,330],[525,357])],
+  [117,'lin', P([495,275],[478,288],[460,330],[470,260],[478,240],[470,300],[465,310],[445,345],[410,358],[475,340],[500,358])],
+];
+
+// Effekte: [bild, typ, x, y, größe] – Glow/Funken/Staub, genau an den Treffermomenten
+const FX = [
+  { f:[84,85], type:'glow',  x:370, y:232, r:38 },
+  { f:[84,86], type:'dust',  x:362, y:240, r:30 },
+  { f:[90,91], type:'lines', x:345, y:222, r:60, dir:-1 },
+  { f:[90,95], type:'dust',  x:335, y:245, r:34 },
+  { f:[98,99], type:'burst', x:465, y:285, r:30 },
+  { f:[98,105],type:'dust',  x:470, y:282, r:42 },
+  { f:[98,98], type:'arc',   x:405, y:215, r:60 },
+  { f:[106,107],type:'glow', x:466, y:214, r:46 },
+  { f:[106,112],type:'dust', x:470, y:200, r:46 },
+  { f:[110,110],type:'arc2', x:455, y:222, r:55 },
+];
+
+const BEATS = [
+  [1, 23,  'Grauer läuft heran und fällt in die tiefe Kampfhaltung.', 'Ease-in/out, wenige Keys (1, 12, 18, 24).'],
+  [24, 39, 'Beide halten. Schwarzer steht locker, Grauer lauert.', 'Hold mit minimalem Atmen – Spannung durch Stillstand.'],
+  [40, 59, 'Schwarzer geht auf den Grauen zu.', 'Gehzyklus auf Vieren, Kopf bleibt fast auf gleicher Höhe.'],
+  [60, 81, 'Schwarzer springt in seine Stellung, tastet ab.', 'Schneller Posenwechsel (56→60), dann wieder Hold.'],
+  [82, 85, 'Ansturm: Schwarzer rammt Schulter/Ellbogen in den Grauen.', 'Smear über 2 Bilder + Glow am Kopf des Grauen.'],
+  [86, 89, 'Beide fangen sich, Deckung hoch.', 'Recoil: Grauer wird aufgerichtet, Schwarzer kreuzt die Beine.'],
+  [90, 95, 'Jab-Serie des Schwarzen ins Gesicht des Grauen.', 'Arm komplett gestreckt in 1 Bild, Speedlines, Staubwolke.'],
+  [96, 97, 'Grauer kontert mit Gerade, Schwarzer blockt.', 'Arme kreuzen sich – klare Silhouetten trotz Überlappung.'],
+  [98, 104,'Grauer taucht ab und landet einen Körpertreffer.', 'Größter Effekt: Funkenstern + weißer Nebel, Schwarzer klappt zusammen.'],
+  [105,109,'Grauer richtet sich auf: Treffer an den Kopf des Schwarzen.', 'Glow am Kopf, Kopf schnappt nach hinten (Bild 106→108).'],
+  [110,115,'Schwarzer schlägt zurück, beide tauschen Geraden.', 'Schwinger mit Bogen-Smear, Gewicht wandert nach vorne.'],
+  [116,117,'Schwarzer duckt sich unter dem Schlag weg.', 'Kopf fällt in 1 Bild um ~35 px – Übergang zum Wurf.'],
+];
+
+// ---------------------------------------------------------------
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const FIRST = 1, LAST = 117, FPS = 24000/1001;
+const GROUND = 376;
+const lerp = (a,b,t) => a + (b-a)*t;
+const ease = t => t<.5 ? 2*t*t : 1 - Math.pow(-2*t+2,2)/2;
+
+function poseAt(keys, f, keysOnly) {
+  let i = 0;
+  while (i < keys.length-1 && keys[i+1][0] <= f) i++;
+  const [f0, mode, p0] = keys[i];
+  if (i === keys.length-1 || keysOnly) return clone(p0);
+  const [f1, , p1] = keys[i+1];
+  let t = (f - f0) / (f1 - f0);
+  if (mode === 'io') t = ease(t);
+  const out = {};
+  for (const j of J) out[j] = [lerp(p0[j][0], p1[j][0], t), lerp(p0[j][1], p1[j][1], t)];
+  return out;
+}
+const clone = p => Object.fromEntries(J.map(j => [j, [...p[j]]]));
+
+// leichtes Atmen während der Holds (nur Grauer in Stellung)
+function breathe(p, f, from, to, amp) {
+  if (f < from || f > to) return p;
+  const d = Math.sin((f - from) / 10) * amp;
+  for (const j of ['head','neck','e1','h1','e2','h2']) p[j][1] += d;
+  return p;
+}
+
+function limbs(p) {
+  return [
+    [p.neck, p.hip],
+    [p.neck, p.e1, p.h1], [p.neck, p.e2, p.h2],
+    [p.hip, p.k1, p.f1], [p.hip, p.k2, p.f2],
+  ];
+}
+
+function drawFigure(p, color, alpha=1, width=13) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color; ctx.fillStyle = color;
+  ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const l of limbs(p)) {
+    ctx.beginPath(); ctx.moveTo(...l[0]);
+    for (let k=1;k<l.length;k++) ctx.lineTo(...l[k]);
+    ctx.stroke();
+  }
+  // Hände/Füße als leichte Verdickung
+  for (const j of ['h1','h2','f1','f2']) { ctx.beginPath(); ctx.arc(p[j][0], p[j][1], width*0.55, 0, 7); ctx.fill(); }
+  ctx.beginPath(); ctx.arc(p.head[0], p.head[1], 22, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+
+// Schatten: Projektion auf den Boden, Licht von links oben
+function shadowPose(p) {
+  const o = {};
+  for (const j of J) {
+    const h = Math.max(0, GROUND - p[j][1]);
+    o[j] = [p[j][0] + h*0.3, GROUND - 2 - h*0.32];
+  }
+  return o;
+}
+function drawShadow(p) {
+  ctx.save();
+  ctx.filter = 'blur(2.5px)';
+  const s = shadowPose(p);
+  drawFigure(s, 'rgba(60,60,60,1)', 0.3, 13);
+  ctx.restore();
+}
+
+// Smear: halbtransparente Kopien zwischen vorigem und aktuellem Bild,
+// nur für Gliedmaßen, die sich stark bewegen
+function drawSmear(prev, cur, color) {
+  const fast = ['h1','h2','f1','f2','head'].some(j => Math.hypot(cur[j][0]-prev[j][0], cur[j][1]-prev[j][1]) > 28);
+  if (!fast) return;
+  const N = 6;
+  for (let k=1;k<N;k++) {
+    const t = k/N, g = {};
+    for (const j of J) g[j] = [lerp(prev[j][0],cur[j][0],t), lerp(prev[j][1],cur[j][1],t)];
+    drawFigure(g, color, 0.10 + 0.06*t);
+  }
+}
+
+function drawFX(f) {
+  for (const e of FX) {
+    if (f < e.f[0] || f > e.f[1]) continue;
+    const age = (f - e.f[0]) / Math.max(1, e.f[1]-e.f[0]+1);
+    ctx.save();
+    if (e.type === 'glow') {
+      const g = ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,e.r*(1+age));
+      g.addColorStop(0,'rgba(255,255,255,.95)'); g.addColorStop(.45,'rgba(255,255,255,.55)'); g.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(e.x,e.y,e.r*(1+age),0,7); ctx.fill();
+    } else if (e.type === 'burst') {
+      const g = ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,e.r*1.6);
+      g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(.35,'rgba(255,255,255,.8)'); g.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(e.x,e.y,e.r*1.6,0,7); ctx.fill();
+      ctx.fillStyle = '#fff';
+      const n = 11, seed = e.f[0] + f;
+      for (let i=0;i<n;i++) {
+        const a = i/n*Math.PI*2 + seed*0.7, len = e.r*(0.55 + ((i*37+seed*13)%10)/14);
+        ctx.beginPath();
+        ctx.moveTo(e.x + Math.cos(a-0.08)*8, e.y + Math.sin(a-0.08)*8);
+        ctx.lineTo(e.x + Math.cos(a)*len, e.y + Math.sin(a)*len);
+        ctx.lineTo(e.x + Math.cos(a+0.08)*8, e.y + Math.sin(a+0.08)*8);
+        ctx.fill();
+      }
+    } else if (e.type === 'dust') {
+      const life = 1 - age;
+      for (let i=0;i<9;i++) {
+        const a = i*2.4 + e.x*0.01, d = e.r*0.5*(0.4+age*1.2);
+        const x = e.x + Math.cos(a)*d, y = e.y + Math.sin(a)*d*0.6 - age*12;
+        const r = e.r*(0.35 + age*0.5);
+        const g = ctx.createRadialGradient(x,y,0,x,y,r);
+        g.addColorStop(0,`rgba(235,235,235,${0.35*life})`); g.addColorStop(1,'rgba(235,235,235,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+      }
+    } else if (e.type === 'lines') {
+      ctx.strokeStyle = 'rgba(30,30,30,.7)'; ctx.lineCap = 'round';
+      for (let i=0;i<4;i++) {
+        ctx.lineWidth = 2 - i*0.35;
+        ctx.beginPath(); ctx.moveTo(e.x + 18, e.y - 6 + i*5); ctx.lineTo(e.x + 18 + e.r*(1-i*0.15), e.y - 14 + i*4); ctx.stroke();
+      }
+    } else if (e.type === 'arc' || e.type === 'arc2') {
+      // Bogen-Smear eines Schwingers
+      const g = ctx.createLinearGradient(e.x-e.r, e.y-e.r, e.x+e.r, e.y);
+      g.addColorStop(0,'rgba(60,60,60,0)'); g.addColorStop(1,'rgba(60,60,60,.45)');
+      ctx.strokeStyle = g; ctx.lineWidth = 16; ctx.lineCap = 'round';
+      ctx.beginPath();
+      if (e.type === 'arc') ctx.arc(e.x, e.y+40, e.r, Math.PI*1.15, Math.PI*1.75);
+      else ctx.arc(e.x+10, e.y+45, e.r, Math.PI*1.2, Math.PI*1.7);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawJoints(p, color) {
+  ctx.save(); ctx.fillStyle = color;
+  for (const j of J) { ctx.beginPath(); ctx.arc(p[j][0], p[j][1], 3, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+
+const opt = id => document.getElementById(id).checked;
+
+function getPoses(f) {
+  const ko = opt('keysOnly');
+  const g = breathe(poseAt(GREY, f, ko), f, 24, 80, 1.2);
+  const b = breathe(poseAt(BLACK, f, ko), f, 64, 79, 1.0);
+  return { g, b };
+}
+
+function render(f) {
+  ctx.fillStyle = '#bebebe'; ctx.fillRect(0,0,854,480);
+  // leichte Vignette wie im Original
+  const v = ctx.createRadialGradient(427,260,100,427,260,560);
+  v.addColorStop(0,'rgba(255,255,255,.06)'); v.addColorStop(1,'rgba(0,0,0,.08)');
+  ctx.fillStyle = v; ctx.fillRect(0,0,854,480);
+
+  const { g, b } = getPoses(f);
+
+  if (!opt('shadowOff')) { drawShadow(g); drawShadow(b); }
+
+  if (opt('onion')) {
+    for (const d of [-2,-1,1,2]) {
+      const ff = f + d; if (ff < FIRST || ff > LAST) continue;
+      const o = getPoses(ff), col = d < 0 ? '#c0392b' : '#2471a3';
+      drawFigure(o.g, col, 0.18); drawFigure(o.b, col, 0.18);
+    }
+  }
+
+  if (!opt('fxOff') && f > FIRST) {
+    const pr = getPoses(f-1);
+    drawSmear(pr.g, g, '#666');
+    drawSmear(pr.b, b, '#000');
+  }
+
+  // Zeichenreihenfolge: wer vorne ist, wechselt im Original (Grauer liegt im Clinch vorne)
+  const greyFront = false; // im Original liegt Schwarz im Clinch immer vorne
+  if (greyFront) { drawFigure(b,'#000'); drawFigure(g,'#666'); }
+  else { drawFigure(g,'#666'); drawFigure(b,'#000'); }
+
+  if (!opt('fxOff')) drawFX(f);
+  if (opt('joints')) { drawJoints(g,'#ff4d4d'); drawJoints(b,'#4da3ff'); }
+}
+
+// --- UI ---------------------------------------------------------
+let frame = FIRST, playing = false, acc = 0, last = 0;
+const slider = document.getElementById('slider'), info = document.getElementById('info'), beatEl = document.getElementById('beat');
+const isKey = f => GREY.some(k=>k[0]===f) || BLACK.some(k=>k[0]===f);
+
+function show() {
+  render(frame);
+  slider.value = frame;
+  info.textContent = `Bild ${String(frame).padStart(3)} / ${LAST} · ${(frame/FPS).toFixed(2)} s${isKey(frame) ? ' · KEY' : ''}`;
+  const bt = BEATS.find(b => frame >= b[0] && frame <= b[1]);
+  beatEl.textContent = bt ? `${bt[2]} — ${bt[3]}` : '';
+}
+function tick(t) {
+  if (!playing) return;
+  acc += (t - last) * +document.getElementById('speed').value; last = t;
+  const step = 1000/FPS;
+  while (acc >= step) {
+    acc -= step; frame++;
+    if (frame > LAST) { if (opt('loop')) frame = FIRST; else { frame = LAST; playing = false; upd(); } }
+  }
+  show(); requestAnimationFrame(tick);
+}
+function upd() { document.getElementById('play').textContent = playing ? '❚❚ Pause' : '▶ Play'; }
+document.getElementById('play').onclick = () => { playing = !playing; upd(); if (playing) { last = performance.now(); acc = 0; requestAnimationFrame(tick); } };
+document.getElementById('prev').onclick = () => { frame = Math.max(FIRST, frame-1); show(); };
+document.getElementById('next').onclick = () => { frame = Math.min(LAST, frame+1); show(); };
+slider.oninput = () => { frame = +slider.value; show(); };
+document.querySelectorAll('input[type=checkbox]').forEach(c => c.onchange = show);
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') document.getElementById('next').click();
+  if (e.key === 'ArrowLeft') document.getElementById('prev').click();
+  if (e.key === ' ') { e.preventDefault(); document.getElementById('play').click(); }
+});
+
+// Keyframe-Marker unter dem Bild
+const marks = document.getElementById('marks');
+for (let f=FIRST; f<=LAST; f++) {
+  const k = isKey(f), fx = FX.some(e => f >= e.f[0] && f <= e.f[1]);
+  if (!k && !fx) continue;
+  const i = document.createElement('i');
+  i.style.left = ((f-FIRST)/(LAST-FIRST)*100) + '%';
+  if (fx && !k) i.className = 'fx';
+  marks.appendChild(i);
+}
+const tb = document.getElementById('beats');
+for (const [a,b,w,t] of BEATS) tb.insertAdjacentHTML('beforeend', `<tr><td>${a}–${b}</td><td>${w}</td><td>${t}</td></tr>`);
+
+// Export-Hilfe für Rendern (z.B. per Playwright)
+window.renderFrame = f => { frame = f; show(); };
+show();
+</script>
+</body>
+</html>
