@@ -44,4 +44,5 @@ Etwa 22 Posen (Keys und Breakdowns), dazu jedes Bild auf Einsern über Spacing u
 - Blocking fertig: `combo-blocking.mp4` (24 fps) und `combo-blocking-langsam.mp4` (6 fps). Beim Zusammenklappen und Taumeln zeigen die Knie von Schwarz jetzt nach vorn.
 - Alle 64 Bilder auf Einsern: `combo-einser.mp4` (24 fps) und `combo-einser-langsam.mp4` (6 fps). Seite: `studie-01-erste-schlaege/animation-combo.html`.
 - Spacing und Overlap je Treffer in `posen-combo.js` (SPACING, LAG_AT), Effekte je Treffer und Bildwackeln in `animation-combo.html`.
+- Tritt überarbeitet (wirkte albern): mehr Abstand, Knie waagerecht zum Ziel angezogen, Bein gerade raus, Arme eng, Blick über die Schulter. Speed-Streifen liegen jetzt über und unter dem Bein statt darauf.
 - Nächster Schritt: Feinschliff nach Rückmeldung.
