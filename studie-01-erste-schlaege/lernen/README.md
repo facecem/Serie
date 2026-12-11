@@ -53,3 +53,19 @@ Gelernt wurde nur aus 80–98, gemessen an deiner Freigabe von 99–117:
 Claudes Wert ist zu günstig: Nicht markierte Gelenke zählen als exakt richtig.
 
 **Gelernte Regel:** Der hintere Arm von Grau war in 7 von 10 markierten Bildern falsch. Claude hatte ihn nach hinten gelegt (Oberarm 125–170°), richtig war er vorn am Körper oder beim Gegner (Oberarm −24 bis 75°). Für die nächsten Abschnitte heißt das: Der hintere Arm hängt nicht hinten, er arbeitet mit.
+
+## Selbstprüfung per Pixelvergleich (`armpix.py`, `bodypix.py`)
+
+Nach der ersten Markier-Runde war in 99–117 noch einiges falsch. Deshalb vergleicht Claude jetzt jedes Bild selbst mit dem Original, Pixel für Pixel:
+- Wo ist im Original Figur, bei mir aber nicht?
+- Wo male ich Figur, wo im Original Hintergrund ist?
+
+- `armpix.py` sucht jeden Arm einzeln neu, der Rest der Figur bleibt fest. Ein Arm, der über Hintergrund liegt, kostet. Ein Arm, der eine sonst leere Stelle der Figur im Original füllt, bringt Punkte. Ist ein Arm im Original verdeckt, kostet er nichts. Von dir markierte Arme bleiben unangetastet.
+- `bodypix.py` zieht danach Hüfte, Rumpf, Kopf, Füße und Knie in kleinen Schritten nach.
+
+Ergebnis für 99–117: 32 % weniger falsche Pixel. Der Rest kommt vor allem von Effekten (Nebel, Wisch, Blitz) und vom Linienstil.
+
+Bekannte Fallen, die Claude danach von Hand prüft:
+- Die Hand verschwindet im eigenen Kopf. Dort ist ja „Figur“, deshalb kostet das nichts.
+- Im Treffer-Nebel (99–105) wird Schwarz grau. Dort zählt Grau rechts von Schwarz als Schwarz.
+- Vorderer und hinterer Arm werden vertauscht. Die Zuordnung muss über die Bilder hinweg gleich bleiben.
