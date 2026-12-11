@@ -69,16 +69,40 @@ function lerpPose(A, B, t, opts = {}) {
   };
 }
 
-function drawStick(ctx, p, color, alpha = 1) {
+// Zeichnen im Stil des Originals:
+//  - Knochen fast gerade, aber Knie und Ellbogen sind rund statt spitz geknickt
+//    (Rundung mit festem Radius, dazu ein Hauch Biegung in den Knochen)
+//  - kleine Fußballen, die in Blickrichtung zeigen
+//  - etwas kräftigerer Strich
+const STYLE = { line: 14.5, head: 22, foot: [8.5, 7], curve: true, radius: 24, bow: 0.2 };
+function bend(ctx, A, B, C) {
+  ctx.moveTo(...A);
+  if (!STYLE.curve) { ctx.lineTo(...B); ctx.lineTo(...C); return; }
+  // Gelenk etwas nach außen schieben (leichte Biegung), dann mit Radius abrunden
+  const m = [(A[0]+C[0])/2, (A[1]+C[1])/2], J = [B[0] + (B[0]-m[0])*STYLE.bow, B[1] + (B[1]-m[1])*STYLE.bow];
+  const la = Math.hypot(J[0]-A[0], J[1]-A[1]), lc = Math.hypot(C[0]-J[0], C[1]-J[1]);
+  // bei spitzem Gelenkwinkel (Arm ganz eingeklappt) Radius so begrenzen, dass die Rundung auf den Knochen bleibt
+  const ua = [(A[0]-J[0])/la, (A[1]-J[1])/la], uc = [(C[0]-J[0])/lc, (C[1]-J[1])/lc];
+  const th = Math.acos(Math.max(-1, Math.min(1, ua[0]*uc[0] + ua[1]*uc[1])));
+  const r = Math.min(STYLE.radius, Math.tan(th/2) * Math.min(la, lc) * 0.45);
+  if (r < 0.5 || !isFinite(r)) ctx.lineTo(...J); else ctx.arcTo(J[0], J[1], C[0], C[1], r);
+  ctx.lineTo(...C);
+}
+function drawStick(ctx, p, color, alpha = 1, facing) {
   ctx.save();
   ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.fillStyle = color;
-  ctx.lineWidth = 13; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (const c of [['neck','hip'], ['neck','e1','h1'], ['neck','e2','h2'], ['hip','k1','f1'], ['hip','k2','f2']]) {
-    ctx.beginPath(); ctx.moveTo(...p[c[0]]);
-    for (let i = 1; i < c.length; i++) ctx.lineTo(...p[c[i]]);
-    ctx.stroke();
+  ctx.lineWidth = STYLE.line; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(...p.neck); ctx.lineTo(...p.hip); ctx.stroke();
+  for (const c of [['neck','e1','h1'], ['neck','e2','h2'], ['hip','k1','f1'], ['hip','k2','f2']]) {
+    ctx.beginPath(); bend(ctx, p[c[0]], p[c[1]], p[c[2]]); ctx.stroke();
   }
-  ctx.beginPath(); ctx.arc(p.head[0], p.head[1], 22, 0, Math.PI*2); ctx.fill();
+  // Fußballen: kleine Ellipse, leicht nach vorn (Richtung Knie bzw. Blickrichtung) versetzt
+  const fx = facing || Math.sign((p.head[0] - p.hip[0]) || 1);
+  for (const [k, f] of [['k1','f1'], ['k2','f2']]) {
+    const F = p[f];
+    ctx.beginPath(); ctx.ellipse(F[0] + fx*3, F[1] + 0.5, STYLE.foot[0], STYLE.foot[1], 0, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.beginPath(); ctx.arc(p.head[0], p.head[1], STYLE.head, 0, Math.PI*2); ctx.fill();
   ctx.restore();
 }
 
@@ -92,4 +116,4 @@ function drawBones(ctx, p) {
   ctx.restore();
 }
 
-if (typeof module !== 'undefined') module.exports = { RIG, solvePose, lerpPose, drawStick, drawBones };
+if (typeof module !== 'undefined') module.exports = { RIG, STYLE, solvePose, lerpPose, drawStick, drawBones };

@@ -196,7 +196,7 @@ function drawSmear(who, f, rgb) {
   // 1) Deckkraft als Graustufe malen (lighten = Maximum, damit sich nichts aufaddiert)
   const x = smA.getContext('2d');
   x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, 854, 480);
-  x.globalCompositeOperation = 'lighten'; x.lineCap = 'round'; x.lineJoin = 'round'; x.lineWidth = 13;
+  x.globalCompositeOperation = 'lighten'; x.lineCap = 'round'; x.lineJoin = 'round'; x.lineWidth = STYLE.line;
   for (let i = 0; i < N; i++) {
     const v = Math.round(255 * Math.pow((i + 1) / N, 1.6) * 0.8);
     x.fillStyle = x.strokeStyle = `rgb(${v},${v},${v})`;
@@ -205,7 +205,7 @@ function drawSmear(who, f, rgb) {
         const p0 = P[i], p1 = P[i+1], j = c[s], k = c[s+1];
         x.beginPath(); x.moveTo(...p0[j]); x.lineTo(...p0[k]); x.lineTo(...p1[k]); x.lineTo(...p1[j]); x.closePath(); x.fill();
       }
-      x.beginPath(); x.moveTo(...P[i+1][c[0]]); x.lineTo(...P[i+1][c[1]]); x.lineTo(...P[i+1][c[2]]); x.stroke();
+      x.beginPath(); bend(x, P[i+1][c[0]], P[i+1][c[1]], P[i+1][c[2]]); x.stroke();
     }
   }
   // 2) Graustufe -> Alpha in Figurfarbe
@@ -234,14 +234,15 @@ function drawSmear(who, f, rgb) {
 // Glied in schneller Bewegung wird nicht gezeichnet, sondern NUR als Wisch:
 // breiter Fächer um die Armrichtung, am Körper dunkel, zur Hand hin durchsichtig (Bild 83: Rammarm holt aus)
 const LIMB_BLUR = { black: { 83: ['hA'] }, grey: { 97: ['vA'] } };
-const NO_SMEAR  = { black: [81, 82, 97] };
+// Blur nur dort, wo das Original auch einen hat (sonst bleiben die Arme scharf)
+const SMEAR_ON = { black: [83, 84, 85, 90, 91], grey: [91, 92, 95, 97, 98] };
 const STREAKS   = { black: [84, 90], grey: [98] };   // Speed-Streifen nur bei echten Treffern          // dort bleiben die Arme im Original scharf
 function drawLimbBlur(who, f, rgb) {
   const keys = (LIMB_BLUR[who] || {})[f]; if (!keys) return;
   const R = rigPose(who, f, opt('noOverlap')), S = solvePose(R, FACING[who]);
   const x = smA.getContext('2d');
   x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, 854, 480);
-  x.globalCompositeOperation = 'lighten'; x.lineCap = 'round'; x.lineWidth = 13;
+  x.globalCompositeOperation = 'lighten'; x.lineCap = 'round'; x.lineWidth = STYLE.line;
   for (const k of keys) {
     const [u, fo, st = 1] = R[k];
     for (let j = -6; j <= 6; j++) {
@@ -292,7 +293,7 @@ function render(f) {
   }
   const fx = !opt('fxOff') && !opt('keysOnly');
   if (fx && f > FIRST) for (const [w, c] of [['grey', [75,75,75]], ['black', [0,0,0]]]) {
-    if (!(NO_SMEAR[w] || []).includes(f)) drawSmear(w, f, c);
+    if ((SMEAR_ON[w] || []).includes(f)) drawSmear(w, f, c);
     drawLimbBlur(w, f, c);
   }
   drawFigure(g, '#666', fx ? (LIMB_BLUR.grey[f] || []) : []);
