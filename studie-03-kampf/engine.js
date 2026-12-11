@@ -648,6 +648,32 @@ function airCombo(atk) {
   return slamF;
 }
 
+// Klon: eine dunkle Kopie des Angreifers erscheint auf der anderen Seite des Gegners und spiegelt jede Bewegung (Zangenangriff)
+function cloneOn(atk, dur) {
+  const dw = other(atk), cx = W[dw].x;
+  fx(T, 'clone', { who: atk, cx, dur });
+  const mx = 2 * cx - W[atk].x;
+  fx(T, 'cloud', { x: mx, y: GROUND, r: 26, n: 10, dur: 10 });
+  fx(T, 'ring', { x: mx, y: 290, rx: 24, ry: 50, dur: 6 });
+  return { cx, end: T + dur };
+}
+// Kraftfeld: Blase um den Verteidiger, Treffer prallt ab, Angreifer wird weggedrückt
+function shieldBlock(atk, type, where) {
+  const A = W[atk], dw = other(atk), Dd = W[dw];
+  const r = strike(atk, type, where, 'block', 2, { hold: 2 });
+  fx(r.c - 4, 'shield', { who: dw, dur: 18 });
+  fx(r.c, 'sparks', { x: r.tgW[0] - A.face * 14, y: r.tgW[1], ang: A.face > 0 ? 180 : 0, n: 12, dur: 5 });
+  fx(r.c, 'shock', { x: Dd.x, y: 280, r: 22, dur: 10 });
+  impact(r.c, 1); shake(r.c, 6, 5); punch(r.c, .12, 10);
+  cut(atk, r.c + 1);
+  const pushed = guard({ c: 8 }); pushed.torso = -100; pushed.head = -110; pushed.vA = [150, -140]; pushed.hA = [120, -150];
+  K(atk, r.c + 6, pushed, { ease: 'out', x: A.x - A.face * 60, lag: { hip: 1.4 } });
+  K(atk, r.c + 16, guard({ c: 6 }), { ease: 'io' });
+  fx(r.c + 2, 'skid', { x: A.x + A.face * 30, y: GROUND, len: 36, dur: 12 });
+  T = r.c + 16;
+  return r;
+}
+
 // ---------- Einser backen ----------
 const EASE = {
   lin: t => t,
@@ -698,5 +724,5 @@ function clean(P) {
   return { hip: [r(P.hip[0]), r(P.hip[1])], torso: r(P.torso), tLen: r2(P.tLen || .85), head: r(P.head), vA: arm(P.vA), hA: arm(P.hA), vB: leg(P.vB), hB: leg(P.hB) };
 }
 
-module.exports = { powerUp, teleport, blast, beamClash, airCombo, cut, W, get T() { return T; }, set T(v) { T = v; }, K, guard, idle, step, dash, strike, launch, getup, kipup, flyingKick, clash, jumpPose, lying,
+module.exports = { cloneOn, shieldBlock, powerUp, teleport, blast, beamClash, airCombo, cut, W, get T() { return T; }, set T(v) { T = v; }, K, guard, idle, step, dash, strike, launch, getup, kipup, flyingKick, clash, jumpPose, lying,
   reactPose, fx, shake, punch, impact, mark, bake, rr, ri, pick, rnd, gap, other, FX, SHAKE, IMPACT, PUNCH, NOSMEAR, MARKS, toLocal, targetPt, armTo, legTo, clone, GROUND };

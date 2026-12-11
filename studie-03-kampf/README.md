@@ -3,7 +3,7 @@
 Ein ganzer Kampf: 3:00 Minuten, 4320 Bilder bei 24 fps, jedes Bild eine eigene Pose (auf Einsern).
 Stil von Studie 01/02: graue Bühne, Schatten per Scherung, dicke runde Striche, Grau links, Schwarz rechts.
 Genre: Anime-Stickfight im Sinn von Serien wie *Combat Gods* (Jhanzou). Dazu gehören schnelle Schläge, Impact-Frames, Wischer,
-Kamera-Wackeln, Clashs, **Aufladen mit Aura, Teleport mit Nachbild, Energiekugeln, Strahlen-Duell und Luft-Kombo mit Krater**.
+Kamera-Wackeln, Clashs, **Aufladen mit Aura, Teleport mit Nachbild, Klone, Kraftfeld, Energiekugeln, Strahlen-Duell und Luft-Kombo mit Krater**.
 Übernommen sind nur diese Genre-Elemente. Figuren, Choreografie und Look sind eigen, es wird keine Folge und keine Figur nachgebaut.
 
 ## Dateien
@@ -24,7 +24,7 @@ sollten es aber auch nicht sein, die Moves sollen einzigartig bleiben. Deshalb w
   - Körper: Der Rumpf klappt zuerst, der Kopf hängt nach.
   - Wucht 3: Der Getroffene fliegt (Bogen, Aufprall, Rutschen).
 - Effekte pro Treffer wechseln zwischen Blitz, Stern, Ring, Streifen, Staub und Impact-Frame (Negativ). Wie stark das Bild wackelt und wie weit die Kamera reinzoomt, richtet sich nach der Wucht.
-- Kräfte (`powerUp`, `teleport`, `blast`, `beamClash`, `airCombo`): Die Aura folgt der Pose der Figur in jedem Bild. Das Nachbild ist die echte Pose aus dem Bild vor dem Teleport. Die Kugel fliegt zur echten Körperstelle des Gegners. Bei der Luft-Kombo taucht der Angreifer neben dem fliegenden Gegner auf: Tritt, Schlag, Hammerschlag von oben, dann Einschlag mit Rissen und Brocken.
+- Kräfte (`powerUp`, `teleport`, `blast`, `beamClash`, `airCombo`, `cloneOn`, `shieldBlock`): Der Klon ist das Spiegelbild des Angreifers um den Gegner herum und macht jede Bewegung von der anderen Seite mit. Die Aura folgt der Pose der Figur in jedem Bild. Das Nachbild ist die echte Pose aus dem Bild vor dem Teleport. Die Kugel fliegt zur echten Körperstelle des Gegners. Bei der Luft-Kombo taucht der Angreifer neben dem fliegenden Gegner auf: Tritt, Schlag, Hammerschlag von oben, dann Einschlag mit Rissen und Brocken.
 - Grau hat helle Energie, Schwarz dunkle mit hellem Rand. So bleibt alles in Graustufen wie in Studie 01/02.
 - Wischer entstehen automatisch, wenn Hand oder Fuß in einem Bild weit fliegt, aber nie im Trefferbild und nie am Boden.
 
@@ -35,7 +35,7 @@ sollten es aber auch nicht sein, die Moves sollen einzigartig bleiben. Deshalb w
 | 0:30–1:05 | Akt 2: Schwarz drückt. Kombos, Grau geht per Drehtritt zu Boden und steht wieder auf. |
 | 1:05–1:40 | Akt 3: Grau dreht das Spiel. Grau lädt auf (Aura, Risse) und teleportiert rein. Schwarz fliegt, springt auf, lädt dunkel auf, erster Clash. |
 | 1:40–2:17 | Akt 4: Luft und Tempo. Flugtritt, Energiekugel (geblockt), Teleport und Luft-Kombo mit Krater, Flugtritt in den Körper, Grau liegt wieder. |
-| 2:17–2:48 | Akt 5: Finale. Schlagabtausch, zweiter Clash, Kugeln werden weggeschlagen, Strahlen-Duell mit Explosion, Schwarz lädt noch einmal auf, Grau zerlegt Schwarz. |
+| 2:17–2:48 | Akt 5: Finale. Schlagabtausch, zweiter Clash, Kugeln werden weggeschlagen, Strahlen-Duell mit Explosion, Schwarz lädt noch einmal auf und greift mit einem Klon von beiden Seiten an, Grau blockt mit dem Kraftfeld, Grau zerlegt Schwarz. |
 | 2:49–3:00 | Ende. Schwarz versucht aufzustehen, Grau lässt die Deckung fallen und geht, Abblende. |
 
 ## Ändern

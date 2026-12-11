@@ -6,7 +6,7 @@
 const E = require('./engine.js');
 const fs = require('fs');
 const LAST = 4320;
-const { powerUp, teleport, blast, beamClash, airCombo, strike, idle, step, dash, launch, getup, kipup, flyingKick, clash, mark, rr, ri, pick, rnd, K, guard, fx, shake, impact, punch } = E;
+const { cloneOn, shieldBlock, powerUp, teleport, blast, beamClash, airCombo, strike, idle, step, dash, launch, getup, kipup, flyingKick, clash, mark, rr, ri, pick, rnd, K, guard, fx, shake, impact, punch } = E;
 const hitIs = (r) => r === 'hit';
 
 // kleine Helfer für das Drehbuch
@@ -209,6 +209,11 @@ breathe(40);
 getup('black', 30); breathe(16);
 powerUp('black', 30); breathe(8);
 closeIn('black', 200);
+// Klon-Zange: Schwarz greift gleichzeitig von vorn und (als Klon) von hinten an, Grau hält mit dem Kraftfeld dagegen
+{ cloneOn('black', 40); idle(6);
+  combo('black', [['body', 'body', 'hit', 2]]); idle(4);
+  shieldBlock('black', 'hook', 'head');
+  mark('Klon und Kraftfeld'); breathe(14); }
 freePlay(3900, { bias: .5, hitP: .45, pwMax: 3, maxLen: 5 });
 closeIn('grey', 195);
 step('grey', 24, 10); step('black', 24, 10); breathe(18);
