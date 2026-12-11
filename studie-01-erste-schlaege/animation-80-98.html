@@ -217,7 +217,7 @@ function drawSmear(who, f, rgb) {
   ctx.save(); ctx.lineCap = 'round';
   for (const c of fast) {
     const h = c[2], dist = Math.hypot(b[h][0]-a[h][0], b[h][1]-a[h][1]);
-    if (dist < 70) continue;
+    if (dist < 70 || !(STREAKS[who] || []).includes(f)) continue;
     for (const [off, col, w] of [[-9,'rgba(20,20,20,.55)',1.3], [-2,'rgba(255,255,255,.7)',1.6], [6,'rgba(20,20,20,.45)',1]]) {
       ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
       for (let i = Math.floor(N * 0.7); i <= N; i++) {
@@ -234,7 +234,8 @@ function drawSmear(who, f, rgb) {
 // Glied in schneller Bewegung wird nicht gezeichnet, sondern NUR als Wisch:
 // breiter Fächer um die Armrichtung, am Körper dunkel, zur Hand hin durchsichtig (Bild 83: Rammarm holt aus)
 const LIMB_BLUR = { black: { 83: ['hA'] }, grey: { 97: ['vA'] } };
-const NO_SMEAR  = { black: [82, 97] };          // dort bleiben die Arme im Original scharf
+const NO_SMEAR  = { black: [81, 82, 97] };
+const STREAKS   = { black: [84, 90], grey: [98] };   // Speed-Streifen nur bei echten Treffern          // dort bleiben die Arme im Original scharf
 function drawLimbBlur(who, f, rgb) {
   const keys = (LIMB_BLUR[who] || {})[f]; if (!keys) return;
   const R = rigPose(who, f, opt('noOverlap')), S = solvePose(R, FACING[who]);
