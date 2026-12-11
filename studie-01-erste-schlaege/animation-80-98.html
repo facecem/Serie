@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Studie 01 – Bild 80–98 auf Einsern (Rig)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#1b1d22; --panel:#262931; --fg:#e8e8ea; --mut:#9a9ca3; --acc:#e0b03c; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.45 system-ui, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 18px; margin: 4px 0 12px; }
+  canvas { width:100%; height:auto; display:block; border-radius:6px; background:#bebebe; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0; }
+  button, select { background:var(--panel); color:var(--fg); border:1px solid #3a3d47; border-radius:4px; padding:5px 10px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  label { color:var(--mut); display:flex; gap:4px; align-items:center; cursor:pointer; }
+  #slider { flex:1; min-width:200px; }
+  #info { font-variant-numeric: tabular-nums; color:var(--mut); min-width: 170px; }
+  #beat { color:var(--acc); font-weight:600; }
+  #beatTxt { color:var(--mut); }
+  details { background:var(--panel); border-radius:6px; padding:8px 12px; margin-top:12px; }
+  summary { cursor:pointer; font-weight:600; }
+  table { border-collapse:collapse; width:100%; margin-top:6px; }
+  td, th { text-align:left; padding:3px 6px; border-bottom:1px solid #333; vertical-align:top; }
+  th { color:var(--mut); font-weight:500; }
+</style>
+</head>
+<body>
+<main>
+<h1>Studie 01 – Ansturm, Jab, Konter (Bild 80–98, 24 fps, auf Einsern)</h1>
+<canvas id="cv" width="854" height="480"></canvas>
+<div class="bar">
+  <button id="play">▶ Play</button>
+  <button id="prev">◀ Bild</button>
+  <button id="next">Bild ▶</button>
+  <input id="slider" type="range" min="80" max="98" value="80">
+  <span id="info"></span>
+</div>
+<div class="bar">
+  <label>Tempo <select id="speed"><option value="1">1×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option><option value="0.1">0.1×</option></select></label>
+  <label><input type="checkbox" id="loop" checked> Loop</label>
+  <label><input type="checkbox" id="onion"> Zwiebelhaut (±1)</label>
+  <label><input type="checkbox" id="rig"> Rig zeigen</label>
+  <label><input type="checkbox" id="keysOnly"> Nur Keyposen</label>
+  <label><input type="checkbox" id="noOverlap"> Ohne Overlap</label>
+  <label><input type="checkbox" id="fxOff"> Effekte aus</label>
+</div>
+<div><span id="beat"></span> <span id="beatTxt"></span></div>
+
+<details open>
+<summary>So ist das gebaut</summary>
+<p><b>1. Choreografie zuerst.</b> Jeder Beat ist eine Aktion mit Absicht (Ausholen → Ramme → Abstand → Jab → Konter), siehe Tabelle unten.</p>
+<p><b>2. Keyposen im Rig</b> (<code>posen-80-98.js</code>). Feste Knochenlängen, nur Gelenke werden gedreht, die Füße stehen per IK.
+Fast jedes zweite Bild ist ein Key; bei den Treffern (83, 84, 85, 96, 97, 98) sogar jedes Bild.</p>
+<p><b>3. Zwischenbilder mit Spacing.</b> Pro Zwischenbild ist festgelegt, wie weit es zwischen den Keys liegt (Tabelle <code>SPACING</code>).
+Zahlen unter 0,5 heißen: nah am vorigen Key, Bewegung kommt spät (Slow-out). Über 0,5: nah am nächsten Key, die Bewegung ist schon fast angekommen.</p>
+<p><b>4. Overlap.</b> Kopf und Unterarme hängen im Zwischenbild etwas hinterher (Drag). Sie kommen erst im nächsten Key an.</p>
+<p><b>5. Smears & Effekte.</b> Was zwischen zwei Bildern weit fliegt, wird als verwischte Spur gezeichnet, die dem echten Bogen folgt (z. B. der Rammarm von 83 nach 84).
+Dazu kommen Glow und Staub bei Treffern, Speedlines und Funken beim Haken.</p>
+<p><b>6. Schatten.</b> Dieselbe Figur, per Scherung flach auf den Boden gelegt.</p>
+<table id="beats"><tr><th>Bild</th><th>Beat</th><th>Schwarz</th><th>Grau</th></tr></table>
+</details>
+</main>
+
+<script src="rig.js"></script>
+<script src="posen-80-98.js"></script>
+<script>
+const FIRST = 80, LAST = 98, FPS = 23.976, GROUND = 376, TAU = Math.PI*2;
+
+// ---------------------------------------------------------------
+// Spacing: Lage jedes Zwischenbildes zwischen seinen Keys (0 = voriger Key, 1 = nächster)
+// ---------------------------------------------------------------
+const SPACING = {
+  // nach dem Treffer bleibt die Pose stehen (≈.3), Schläge kommen früh an (≈.75)
+  grey:  { 81: .3, 85: .3, 87: .3, 89: .5, 91: .6, 93: .6, 95: .75 },
+  black: { 81: .3, 87: .25, 89: .3, 91: .75, 93: .7, 95: .6 },
+};
+// Overlap: wie weit Kopf und Unterarme im Zwischenbild zurückbleiben (Anteil von t)
+const DRAG = 0.7;
+
+function keyNeighbors(K, f) {
+  const ks = Object.keys(K).map(Number).sort((a,b)=>a-b);
+  return [ks.filter(k=>k<=f).pop(), ks.find(k=>k>f)];
+}
+
+// Pose in Gelenkwinkeln für ein Bild (auch Zwischen-Bilder mit Bruchteil, für Smears)
+function rigPose(who, f, noOverlap) {
+  const K = who === 'grey' ? KEYS_GREY : KEYS_BLACK;
+  const fi = Math.floor(f);
+  if (K[f]) return K[f];
+  const [a, b] = keyNeighbors(K, fi);
+  if (b == null) return K[a];
+  // Spacing: ganzzahlige Zwischenbilder aus der Tabelle, Bruchteile linear dazwischen
+  const tOf = x => {
+    if (x <= a) return 0; if (x >= b) return 1;
+    if (Number.isInteger(x)) return SPACING[who][x] ?? (x - a) / (b - a);
+    const lo = Math.floor(x), hi = lo + 1;
+    return tOf(lo) + (tOf(hi) - tOf(lo)) * (x - lo);
+  };
+  const t = tOf(f), opts = { spin: K[b].spin };
+  const P = lerpPose(K[a], K[b], t, opts);
+  if (noOverlap) return P;
+  const L = lerpPose(K[a], K[b], t * DRAG, opts);          // nachhängende Teile
+  P.head = L.head;
+  P.vA = [P.vA[0], L.vA[1], P.vA[2]];
+  P.hA = [P.hA[0], L.hA[1], P.hA[2]];
+  return P;
+}
+const FACING = { grey: 1, black: -1 };
+function poseAt(who, f) {
+  const ko = opt('keysOnly');
+  if (ko) { const K = who === 'grey' ? KEYS_GREY : KEYS_BLACK; f = keyNeighbors(K, Math.floor(f))[0]; }
+  return solvePose(rigPose(who, f, opt('noOverlap')), FACING[who]);
+}
+
+// ---------------------------------------------------------------
+// Effekte
+// ---------------------------------------------------------------
+const FX = [
+  { f:[84,85], type:'glow',  x:372, y:228, r:34 },
+  { f:[84,86], type:'dust',  x:368, y:236, r:28 },
+  { f:[84,84], type:'lines', x:390, y:250, ang:-178, len:90, n:5 },   // Band entlang des Rammarms
+  { f:[90,90], type:'lines', x:385, y:226, ang:180,  len:70, n:4 },   // Jab
+  { f:[90,91], type:'glow',  x:350, y:224, r:26 },
+  { f:[90,94], type:'dust',  x:340, y:236, r:30 },
+  { f:[98,98], type:'burst', x:455, y:280, r:28 },
+  { f:[98,98], type:'dust',  x:460, y:280, r:36 },
+];
+
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const opt = id => document.getElementById(id).checked;
+
+function drawFX(f) {
+  for (const e of FX) {
+    if (f < e.f[0] || f > e.f[1]) continue;
+    const age = (f - e.f[0]) / Math.max(1, e.f[1] - e.f[0] + 1);
+    ctx.save();
+    if (e.type === 'glow') {
+      const r = e.r * (1 + age*0.6);
+      const g = ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,r);
+      g.addColorStop(0,`rgba(255,255,255,${.95-age*.4})`); g.addColorStop(.45,`rgba(255,255,255,${.55-age*.3})`); g.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(e.x,e.y,r,0,TAU); ctx.fill();
+    } else if (e.type === 'burst') {
+      const g = ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,e.r*1.6);
+      g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(.35,'rgba(255,255,255,.8)'); g.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(e.x,e.y,e.r*1.6,0,TAU); ctx.fill();
+      ctx.fillStyle = '#fff';
+      for (let i=0;i<11;i++) {
+        const a = i/11*TAU + 0.4, l = e.r*(0.7 + ((i*37)%10)/12);
+        ctx.beginPath();
+        ctx.moveTo(e.x + Math.cos(a-0.09)*8, e.y + Math.sin(a-0.09)*8);
+        ctx.lineTo(e.x + Math.cos(a)*l, e.y + Math.sin(a)*l);
+        ctx.lineTo(e.x + Math.cos(a+0.09)*8, e.y + Math.sin(a+0.09)*8);
+        ctx.fill();
+      }
+    } else if (e.type === 'dust') {
+      const life = 1 - age;
+      for (let i=0;i<9;i++) {
+        const a = i*2.4 + e.x*0.01, d = e.r*0.5*(0.4+age*1.2);
+        const x = e.x + Math.cos(a)*d, y = e.y + Math.sin(a)*d*0.6 - age*12, r = e.r*(0.35 + age*0.5);
+        const g = ctx.createRadialGradient(x,y,0,x,y,r);
+        g.addColorStop(0,`rgba(235,235,235,${0.35*life})`); g.addColorStop(1,'rgba(235,235,235,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.fill();
+      }
+    } else if (e.type === 'lines') {
+      const c = Math.cos(e.ang*Math.PI/180), s = Math.sin(e.ang*Math.PI/180);
+      ctx.lineCap = 'round';
+      for (let i=0;i<e.n;i++) {
+        const off = (i - (e.n-1)/2) * 7, l = e.len * (1 - Math.abs(i-(e.n-1)/2)*0.15);
+        const x0 = e.x - s*off, y0 = e.y + c*off;
+        ctx.strokeStyle = i % 2 ? 'rgba(255,255,255,.85)' : 'rgba(25,25,25,.75)';
+        ctx.lineWidth = i % 2 ? 2 : 1.6;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 - c*l, y0 - s*l); ctx.stroke();
+      }
+    } else if (e.type === 'arc') {
+      ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineCap = 'round';
+      for (let i=0;i<3;i++) { ctx.lineWidth = 3 - i; ctx.beginPath(); ctx.arc(e.x, e.y, e.r - i*8, -2.6, -0.4); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+}
+
+// Smear: Zwischenstände zwischen letztem und aktuellem Bild, verwischt – folgt dem echten Bogen
+function drawSmear(who, f, color) {
+  const a = poseAt(who, f - 1), b = poseAt(who, f);
+  // nur Arme – Beine und Körper bleiben im Original scharf
+  const chains = [['neck','e1','h1'], ['neck','e2','h2']];
+  const fast = chains.filter(c => Math.hypot(b[c[2]][0]-a[c[2]][0], b[c[2]][1]-a[c[2]][1]) > 36);
+  if (!fast.length) return;
+  ctx.save(); ctx.filter = 'blur(2px)';
+  ctx.strokeStyle = color; ctx.lineWidth = 13; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const N = 7;
+  for (let i = 1; i < N; i++) {
+    const p = poseAt(who, f - 1 + i / N);
+    ctx.globalAlpha = 0.08 + 0.22 * (i / N);
+    for (const c of fast) { ctx.beginPath(); ctx.moveTo(...p[c[0]]); ctx.lineTo(...p[c[1]]); ctx.lineTo(...p[c[2]]); ctx.stroke(); }
+  }
+  ctx.restore();
+}
+
+function drawShadow(p) {
+  ctx.save();
+  ctx.setTransform(1, 0, -0.28, 0.3, 0.28*GROUND, 0.7*GROUND);
+  ctx.filter = 'blur(2px)';
+  drawStick(ctx, p, '#3c3c3c', 0.28);
+  ctx.restore();
+}
+
+function render(f) {
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle = '#bebebe'; ctx.fillRect(0,0,854,480);
+  const v = ctx.createRadialGradient(427,260,100,427,260,560);
+  v.addColorStop(0,'rgba(255,255,255,.06)'); v.addColorStop(1,'rgba(0,0,0,.08)');
+  ctx.fillStyle = v; ctx.fillRect(0,0,854,480);
+
+  const g = poseAt('grey', f), b = poseAt('black', f);
+  drawShadow(g); drawShadow(b);
+  if (opt('onion')) for (const d of [-1, 1]) {
+    const ff = f + d; if (ff < FIRST || ff > LAST) continue;
+    const col = d < 0 ? '#c0392b' : '#2471a3';
+    drawStick(ctx, poseAt('grey', ff), col, 0.18); drawStick(ctx, poseAt('black', ff), col, 0.18);
+  }
+  const fx = !opt('fxOff') && !opt('keysOnly');
+  if (fx && f > FIRST) { drawSmear('grey', f, '#666666'); drawSmear('black', f, '#000000'); }
+  drawStick(ctx, g, '#666');
+  drawStick(ctx, b, '#000');
+  if (fx) drawFX(f);
+  if (opt('rig')) { drawBones(ctx, g); drawBones(ctx, b); }
+}
+
+// ---------------------------------------------------------------
+// UI
+// ---------------------------------------------------------------
+let frame = FIRST, playing = false, acc = 0, last = 0;
+const slider = document.getElementById('slider'), info = document.getElementById('info');
+const isKey = f => KEYS_GREY[f] || KEYS_BLACK[f];
+function show() {
+  render(frame);
+  slider.value = frame;
+  info.textContent = `Bild ${frame} · ${(frame/FPS).toFixed(2)} s` + (KEYS_GREY[frame] && KEYS_BLACK[frame] ? ' · KEY' : isKey(frame) ? ' · Key (eine Figur)' : ' · Zwischenbild');
+  const bt = CHOREO.find(c => frame >= c.f[0] && frame <= c.f[1]) || CHOREO.filter(c => c.f[0] <= frame).pop();
+  document.getElementById('beat').textContent = bt ? bt.text + ':' : '';
+  document.getElementById('beatTxt').textContent = bt ? `Schwarz ${bt.black} · Grau ${bt.grey}` : '';
+}
+function tick(t) {
+  if (!playing) return;
+  acc += (t - last) * +document.getElementById('speed').value; last = t;
+  const step = 1000/FPS;
+  while (acc >= step) {
+    acc -= step; frame++;
+    if (frame > LAST) { if (opt('loop')) frame = FIRST; else { frame = LAST; playing = false; upd(); } }
+  }
+  show(); requestAnimationFrame(tick);
+}
+function upd() { document.getElementById('play').textContent = playing ? '❚❚ Pause' : '▶ Play'; }
+document.getElementById('play').onclick = () => { playing = !playing; upd(); if (playing) { last = performance.now(); acc = 0; requestAnimationFrame(tick); } };
+document.getElementById('prev').onclick = () => { frame = Math.max(FIRST, frame-1); show(); };
+document.getElementById('next').onclick = () => { frame = Math.min(LAST, frame+1); show(); };
+slider.oninput = () => { frame = +slider.value; show(); };
+document.querySelectorAll('input[type=checkbox]').forEach(c => c.onchange = show);
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') document.getElementById('next').click();
+  if (e.key === 'ArrowLeft') document.getElementById('prev').click();
+  if (e.key === ' ') { e.preventDefault(); document.getElementById('play').click(); }
+});
+const tb = document.getElementById('beats');
+for (const c of CHOREO) tb.insertAdjacentHTML('beforeend', `<tr><td>${c.f[0]}${c.f[1]>c.f[0] ? '–'+c.f[1] : ''}</td><td>${c.text}</td><td>${c.black}</td><td>${c.grey}</td></tr>`);
+
+window.renderFrame = f => { frame = f; show(); };
+window.setSpacing = (who, f, t) => { SPACING[who][f] = t; };
+show();
+</script>
+</body>
+</html>
