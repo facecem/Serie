@@ -112,6 +112,7 @@ textarea{width:100%;height:150px;background:#111317;color:var(--ink);border:1px 
 <script src="posen-80-98.js"></script>
 <script src="posen-99-117.js"></script>
 <script src="posen-schlag.js"></script>
+<script src="posen-combo.js"></script>
 <script>
 {
 const FPS = 23.976;
@@ -450,7 +451,7 @@ const secSel = $('sec');
 secSel.innerHTML = SECS.map(id => `<option value="${id}">${SECTIONS[id].label || 'Bild ' + id.replace('-', '–')}</option>`).join('');
 secSel.onchange = () => { loadSection(secSel.value); strip(); panel(); updOut(); go(FIRST); };
 const fromHash = (location.hash.match(/^#bild-(\d+-\d+)$/) || [])[1];
-loadSection(SECS.includes(fromHash) ? fromHash : (SECS.find(id => id === 'schlag') || SECS[SECS.length - 1]));
+loadSection(SECS.includes(fromHash) ? fromHash : (SECS.find(id => id === 'combo') || SECS[SECS.length - 1]));
 strip(); panel(); updOut(); setMode('mark'); go(FIRST);
 }
 </script>
