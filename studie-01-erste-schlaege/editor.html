@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>Pose-Editor Bild 80–98</title>
+<title>Pose-Editor</title>
 <meta name="claude:search" content="Pose-Editor für eine Strichmännchen-Kampfanimation. Man lädt das Originalvideo als Hintergrund, zieht die Gelenke zweier Strichfiguren Bild für Bild in die richtige Pose und kopiert die Posen als JavaScript heraus. Dunkle Werkzeugoberfläche mit großer Zeichenfläche, Bildleiste, Zwiebelhaut und Vorschau, ähnlich Pivot oder Stick Nodes.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -33,6 +33,7 @@ input[type=range]{accent-color:var(--acc)}
 .pn h2{font-size:14px;margin:0 0 8px;color:var(--mut);font-weight:600}
 .row{display:grid;grid-template-columns:9em minmax(0,1fr) 3.5em;gap:8px;align-items:center;margin:4px 0}
 .row output{text-align:right;font-variant-numeric:tabular-nums;color:var(--mut)}
+#sec{font-size:16px;padding:4px 8px;min-height:34px}
 #who button.on{background:var(--ink);color:#000}
 textarea{width:100%;height:150px;background:#111317;color:var(--ink);border:1px solid var(--ln);border-radius:5px;font:12px/1.4 ui-monospace,monospace;padding:8px}
 .help{color:var(--mut);font-size:13px;margin:4px 0 0}
@@ -43,7 +44,7 @@ textarea{width:100%;height:150px;background:#111317;color:var(--ink);border:1px 
 </head>
 <body>
 <main>
-<h1>Pose-Editor – Bild 80–98 <span id="fi" style="color:var(--mut);font-weight:400"></span></h1>
+<h1>Pose-Editor – Abschnitt <select id="sec" aria-label="Abschnitt"></select> <span id="fi" style="color:var(--mut);font-weight:400"></span></h1>
 <div id="cvw"><canvas id="cv" width="854" height="480"></canvas></div>
 <div class="strip" id="strip"></div>
 <div class="bar">
@@ -95,16 +96,33 @@ textarea{width:100%;height:150px;background:#111317;color:var(--ink);border:1px 
 </main>
 <script src="rig.js"></script>
 <script src="posen-80-98.js"></script>
+<script src="posen-99-117.js"></script>
 <script>
 {
-const FIRST = 80, LAST = 98, FPS = 23.976, STORE = 'pose-editor-80-98-v1';
+const FPS = 23.976;
 const FACE = { grey: 1, black: -1 }, COL = { grey: '#666', black: '#000' };
 const clone = o => JSON.parse(JSON.stringify(o));
-const BASE = { grey: clone(KEYS_GREY), black: clone(KEYS_BLACK) };
-let K = clone(BASE);
-try { const s = localStorage.getItem(STORE); if (s) K = JSON.parse(s); } catch (e) {}
-let f = FIRST, who = 'grey', drag = null, playing = false, peek = false;
+// Abschnitte: jede Posendatei meldet sich in window.SECTIONS an
+const SECS = Object.keys(window.SECTIONS).sort((a, b) => SECTIONS[a].first - SECTIONS[b].first);
+const storeKey = id => 'pose-editor-' + id + '-v1';
+const baseOf = id => ({ grey: clone(SECTIONS[id].KEYS_GREY), black: clone(SECTIONS[id].KEYS_BLACK) });
+function keysOf(id) { try { const s = localStorage.getItem(storeKey(id)); if (s) return JSON.parse(s); } catch (e) {} return baseOf(id); }
+let SEC, FIRST, LAST, STORE, BASE, K;
+let f, who = 'grey', drag = null, playing = false, peek = false;
 const undoS = [], redoS = [];
+function loadSection(id) {
+  SEC = id; FIRST = SECTIONS[id].first; LAST = SECTIONS[id].last; STORE = storeKey(id);
+  BASE = baseOf(id); K = keysOf(id); f = FIRST; undoS.length = redoS.length = 0;
+  document.getElementById('strip').innerHTML = '';
+  document.getElementById('sec').value = id;
+  try { history.replaceState(null, '', '#bild-' + id); } catch (e) {}
+}
+// Pose aus irgendeinem Abschnitt (für die Zwiebelhaut an den Abschnittsgrenzen)
+function anyPose(w, fr) {
+  if (K[w][fr]) return K[w][fr];
+  for (const id of SECS) if (fr >= SECTIONS[id].first && fr <= SECTIONS[id].last) return keysOf(id)[w][fr];
+  return null;
+}
 const $ = id => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d');
 const msg = t => { $('msg').textContent = t; clearTimeout(msg.t); msg.t = setTimeout(() => $('msg').textContent = '', 3000); };
@@ -142,8 +160,8 @@ function draw() {
   if (vReady) { ctx.globalAlpha = +$('vOp').value; ctx.drawImage(vid, 0, 0, 854, 480); ctx.globalAlpha = 1; }
   if (peek) return;
   if ($('onion').checked) for (const [d, c] of [[-1, '#d0392b'], [1, '#2471c3']]) {
-    const fr = f + d; if (fr < FIRST || fr > LAST) continue;
-    for (const w of ['grey','black']) drawStick(ctx, solved(w, fr), c, 0.22);
+    const fr = f + d;
+    for (const w of ['grey','black']) { const q = anyPose(w, fr); if (q) drawStick(ctx, solvePose(q, FACE[w]), c, 0.22); }
   }
   for (const w of ['grey','black']) drawStick(ctx, solved(w), COL[w], +$('figOp').value);
   if ($('bones').checked) for (const w of ['grey','black']) {
@@ -257,8 +275,8 @@ function fmt(name, KK, only) {
   }
   return s + '};\n';
 }
-const exportAll = () => fmt('KEYS_GREY', K.grey) + '\n' + fmt('KEYS_BLACK', K.black);
-const exportEd = () => '// nur geänderte Bilder\n' + fmt('KEYS_GREY', K.grey, fr => edited('grey', fr)) + '\n' + fmt('KEYS_BLACK', K.black, fr => edited('black', fr));
+const exportAll = () => `// Abschnitt Bild ${SEC}\n` + fmt('KEYS_GREY', K.grey) + '\n' + fmt('KEYS_BLACK', K.black);
+const exportEd = () => `// Abschnitt Bild ${SEC} – nur geänderte Bilder\n` + fmt('KEYS_GREY', K.grey, fr => edited('grey', fr)) + '\n' + fmt('KEYS_BLACK', K.black, fr => edited('black', fr));
 function updOut() { $('out').value = exportAll(); }
 async function copy(t) {
   $('out').value = t; $('out').select();
@@ -306,6 +324,11 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { if (e.key.toLowerCase() === 'o') togglePeek(false); });
 
+const secSel = $('sec');
+secSel.innerHTML = SECS.map(id => `<option value="${id}">Bild ${id.replace('-', '–')}</option>`).join('');
+secSel.onchange = () => { loadSection(secSel.value); strip(); panel(); updOut(); seek(); draw(); };
+const fromHash = (location.hash.match(/^#bild-(\d+-\d+)$/) || [])[1];
+loadSection(SECS.includes(fromHash) ? fromHash : SECS[SECS.length - 1]);
 strip(); panel(); updOut(); draw();
 }
 </script>

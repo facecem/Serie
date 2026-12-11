@@ -121,4 +121,5 @@ const KEYS_BLACK = {
         vB:{foot:[420,365],knee:'f'}, hB:{foot:[528,365],knee:'b'} },
 };
 
+if (typeof window !== 'undefined') (window.SECTIONS = window.SECTIONS || {})['80-98'] = { first: 80, last: 98, CHOREO, KEYS_GREY, KEYS_BLACK };
 if (typeof module !== 'undefined') module.exports = { CHOREO, KEYS_GREY, KEYS_BLACK };
