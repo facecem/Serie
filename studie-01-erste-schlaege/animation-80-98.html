@@ -181,22 +181,90 @@ function drawFX(f) {
   }
 }
 
-// Smear: Zwischenstände zwischen letztem und aktuellem Bild, verwischt – folgt dem echten Bogen
-function drawSmear(who, f, color) {
+// Motion-Blur wie im Original: EINE geschlossene Form – die Fläche, die der Arm seit dem letzten Bild
+// überstrichen hat. Am Arm dunkel, nach hinten durchsichtig auslaufend, weich gezeichnet.
+// Bei harten Schlägen zusätzlich dünne Speed-Streifen entlang der Faustbahn.
+const smA = document.createElement('canvas'), smB = document.createElement('canvas');
+smA.width = smB.width = 854; smA.height = smB.height = 480;
+function drawSmear(who, f, rgb) {
   const a = poseAt(who, f - 1), b = poseAt(who, f);
-  // nur Arme – Beine und Körper bleiben im Original scharf
-  const chains = [['neck','e1','h1'], ['neck','e2','h2']];
+  const chains = [['neck','e1','h1'], ['neck','e2','h2']];          // Beine/Körper bleiben scharf
   const fast = chains.filter(c => Math.hypot(b[c[2]][0]-a[c[2]][0], b[c[2]][1]-a[c[2]][1]) > 36);
   if (!fast.length) return;
-  ctx.save(); ctx.filter = 'blur(2px)';
-  ctx.strokeStyle = color; ctx.lineWidth = 13; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const N = 7;
-  for (let i = 1; i < N; i++) {
-    const p = poseAt(who, f - 1 + i / N);
-    ctx.globalAlpha = 0.08 + 0.22 * (i / N);
-    for (const c of fast) { ctx.beginPath(); ctx.moveTo(...p[c[0]]); ctx.lineTo(...p[c[1]]); ctx.lineTo(...p[c[2]]); ctx.stroke(); }
+  const N = 20, P = [];
+  for (let i = 0; i <= N; i++) P.push(poseAt(who, f - 1 + i / N));
+  // 1) Deckkraft als Graustufe malen (lighten = Maximum, damit sich nichts aufaddiert)
+  const x = smA.getContext('2d');
+  x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, 854, 480);
+  x.globalCompositeOperation = 'lighten'; x.lineCap = 'round'; x.lineJoin = 'round'; x.lineWidth = 13;
+  for (let i = 0; i < N; i++) {
+    const v = Math.round(255 * Math.pow((i + 1) / N, 1.6) * 0.8);
+    x.fillStyle = x.strokeStyle = `rgb(${v},${v},${v})`;
+    for (const c of fast) {
+      for (let s = 0; s < 2; s++) {
+        const p0 = P[i], p1 = P[i+1], j = c[s], k = c[s+1];
+        x.beginPath(); x.moveTo(...p0[j]); x.lineTo(...p0[k]); x.lineTo(...p1[k]); x.lineTo(...p1[j]); x.closePath(); x.fill();
+      }
+      x.beginPath(); x.moveTo(...P[i+1][c[0]]); x.lineTo(...P[i+1][c[1]]); x.lineTo(...P[i+1][c[2]]); x.stroke();
+    }
+  }
+  // 2) Graustufe -> Alpha in Figurfarbe
+  const img = x.getImageData(0, 0, 854, 480), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const al = d[i]; d[i] = rgb[0]; d[i+1] = rgb[1]; d[i+2] = rgb[2]; d[i+3] = al; }
+  smB.getContext('2d').putImageData(img, 0, 0);
+  ctx.save(); ctx.filter = 'blur(3.5px)'; ctx.drawImage(smB, 0, 0); ctx.restore();
+  // 3) Speed-Streifen bei harten Schlägen entlang der Faustbahn
+  ctx.save(); ctx.lineCap = 'round';
+  for (const c of fast) {
+    const h = c[2], dist = Math.hypot(b[h][0]-a[h][0], b[h][1]-a[h][1]);
+    if (dist < 70) continue;
+    for (const [off, col, w] of [[-9,'rgba(20,20,20,.55)',1.3], [-2,'rgba(255,255,255,.7)',1.6], [6,'rgba(20,20,20,.45)',1]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
+      for (let i = Math.floor(N * 0.7); i <= N; i++) {
+        const q = P[i][h], r = P[Math.max(0, i-1)][h], tx = q[0]-r[0], ty = q[1]-r[1], tl = Math.hypot(tx, ty) || 1;
+        const px = q[0] - ty/tl*off, py = q[1] + tx/tl*off;
+        i === Math.floor(N * 0.7) ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
   }
   ctx.restore();
+}
+
+// Glied in schneller Bewegung wird nicht gezeichnet, sondern NUR als Wisch:
+// breiter Fächer um die Armrichtung, am Körper dunkel, zur Hand hin durchsichtig (Bild 83: Rammarm holt aus)
+const LIMB_BLUR = { black: { 83: ['hA'] }, grey: { 97: ['vA'] } };
+const NO_SMEAR  = { black: [82, 97] };          // dort bleiben die Arme im Original scharf
+function drawLimbBlur(who, f, rgb) {
+  const keys = (LIMB_BLUR[who] || {})[f]; if (!keys) return;
+  const R = rigPose(who, f, opt('noOverlap')), S = solvePose(R, FACING[who]);
+  const x = smA.getContext('2d');
+  x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, 854, 480);
+  x.globalCompositeOperation = 'lighten'; x.lineCap = 'round'; x.lineWidth = 13;
+  for (const k of keys) {
+    const [u, fo, st = 1] = R[k];
+    for (let j = -6; j <= 6; j++) {
+      const e = at(S.neck, u + j*4, RIG.upper*st*1.1), h = at(e, fo + j*5, RIG.fore*st*1.35);
+      const pts = [S.neck, e, h];
+      for (let sgm = 0; sgm < 2; sgm++) for (let q = 0; q < 8; q++) {
+        const t0 = q/8, t1 = (q+1)/8, A = pts[sgm], B = pts[sgm+1];
+        const prog = (sgm + t0) / 2, v = Math.round(230 * (1 - prog*0.9) * (1 - Math.abs(j)/8));
+        x.strokeStyle = `rgb(${v},${v},${v})`; x.beginPath();
+        x.moveTo(A[0]+(B[0]-A[0])*t0, A[1]+(B[1]-A[1])*t0); x.lineTo(A[0]+(B[0]-A[0])*t1, A[1]+(B[1]-A[1])*t1); x.stroke();
+      }
+    }
+  }
+  const img = x.getImageData(0, 0, 854, 480), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const al = d[i]; d[i] = rgb[0]; d[i+1] = rgb[1]; d[i+2] = rgb[2]; d[i+3] = al; }
+  smB.getContext('2d').putImageData(img, 0, 0);
+  ctx.save(); ctx.filter = 'blur(5px)'; ctx.drawImage(smB, 0, 0); ctx.restore();
+}
+// Figur zeichnen, optional ohne einzelne Glieder (die dann nur als Wisch da sind)
+function drawFigure(p, color, skip = []) {
+  const hide = { vA: 'e1', hA: 'e2' };
+  const q = Object.assign({}, p);
+  for (const k of skip) { q[hide[k]] = p.neck; q[k === 'vA' ? 'h1' : 'h2'] = p.neck; }
+  drawStick(ctx, q, color);
 }
 
 function drawShadow(p) {
@@ -222,9 +290,12 @@ function render(f) {
     drawStick(ctx, poseAt('grey', ff), col, 0.18); drawStick(ctx, poseAt('black', ff), col, 0.18);
   }
   const fx = !opt('fxOff') && !opt('keysOnly');
-  if (fx && f > FIRST) { drawSmear('grey', f, '#666666'); drawSmear('black', f, '#000000'); }
-  drawStick(ctx, g, '#666');
-  drawStick(ctx, b, '#000');
+  if (fx && f > FIRST) for (const [w, c] of [['grey', [75,75,75]], ['black', [0,0,0]]]) {
+    if (!(NO_SMEAR[w] || []).includes(f)) drawSmear(w, f, c);
+    drawLimbBlur(w, f, c);
+  }
+  drawFigure(g, '#666', fx ? (LIMB_BLUR.grey[f] || []) : []);
+  drawFigure(b, '#000', fx ? (LIMB_BLUR.black[f] || []) : []);
   if (fx) drawFX(f);
   if (opt('rig')) { drawBones(ctx, g); drawBones(ctx, b); }
 }
