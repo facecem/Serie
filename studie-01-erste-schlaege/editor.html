@@ -22,7 +22,8 @@ canvas{width:100%;height:auto;display:block;border-radius:6px;background:#bebebe
 .strip button{flex:1 0 34px;padding:6px 0;position:relative}
 .strip button.on{background:var(--acc);color:#000;border-color:var(--acc)}
 .strip button.mk{box-shadow:inset 0 0 0 2px #ff3b30}
-.strip button.zw{opacity:.4}
+.strip button.zw{opacity:.55}
+.strip button.ov{opacity:1;text-decoration:underline;text-decoration-color:#ff9f0a;text-decoration-thickness:3px}
 #modeBar button.on{background:#ff3b30;border-color:#ff3b30;color:#fff}
 #modeBar #mPose.on{background:var(--acc);border-color:var(--acc);color:#000}
 #note{flex:1;min-width:180px;background:var(--pn);color:var(--ink);border:1px solid var(--ln);border-radius:5px;padding:7px 10px;font:inherit}
@@ -80,6 +81,7 @@ textarea{width:100%;height:150px;background:#111317;color:var(--ink);border:1px 
   <div class="pn">
     <h2>Pose bearbeiten</h2>
     <div class="bar" id="who"><button data-w="grey">Grau</button><button data-w="black">Schwarz</button></div>
+    <div id="timing" class="help" style="display:none"></div>
     <div id="sliders"></div>
     <div class="bar">
       <button id="swapA">Arme tauschen</button><button id="swapB">Beine tauschen</button>
@@ -152,8 +154,43 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pose = (w, fr = f) => K[w][fr];
 const solved = (w, fr = f) => solvePose(K[w][fr], FACE[w]);
 
-function save() { try { localStorage.setItem(STORE, JSON.stringify(K)); } catch (e) {} updOut(); strip(); }
-function snap() { undoS.push(JSON.stringify(K)); if (undoS.length > 200) undoS.shift(); redoS.length = 0; }
+function save() { derive(); try { localStorage.setItem(STORE, JSON.stringify(K)); } catch (e) {} updOut(); strip(); }
+
+// ---------- Abschnitte mit Keys/Breakdowns (Studie 02): Zwischenbilder rechnen sich selbst ----------
+// K.x.sp = eigenes Spacing pro Zwischenbild, K.x.ov = von Hand überschriebene Zwischenbilder (bleiben stehen)
+const KFof = () => SECTIONS[SEC].KEYFRAMES;
+function X() { if (!K.x) K.x = { sp: { grey: {}, black: {} }, ov: { grey: [], black: [] } }; return K.x; }
+function bakedNow(w) { const KF = KFof(), P = {}; for (const fr in KF) P[fr] = K[w][fr]; return SECTIONS[SEC].bake(w, P, X().sp[w]); }
+const isOv = (w, fr) => X().ov[w].includes(+fr);
+function derive() {
+  const KF = KFof(); if (!KF || !SECTIONS[SEC].bake) return;
+  for (const w of ['grey', 'black']) {
+    const B = bakedNow(w);
+    // aktuelles Zwischenbild wurde gerade von Hand verändert -> Überschreibung merken
+    if (!KF[f] && !isOv(w, f) && JSON.stringify(K[w][f]) !== JSON.stringify(B[f]) && derive.touch) X().ov[w].push(f);
+    for (let fr = FIRST; fr <= LAST; fr++) if (!KF[fr] && !isOv(w, fr)) K[w][fr] = B[fr];
+  }
+  derive.touch = false;
+}
+function timingPanel() {
+  const KF = KFof(), el = $('timing'); if (!KF || !SECTIONS[SEC].bake) { el.style.display = 'none'; return; }
+  el.style.display = '';
+  const kind = KF[f] === 'K' ? 'Key' : KF[f] === 'B' ? 'Breakdown' : 'Zwischenbild';
+  const ks = Object.keys(KF).map(Number), a = ks.filter(k => k < f).pop(), b = ks.find(k => k > f);
+  const nm = who === 'grey' ? 'Grau' : 'Schwarz';
+  if (KF[f]) { el.innerHTML = `<b>Bild ${f}: ${kind}</b> – änderst du die Pose, rechnen sich die Zwischenbilder neu.`; return; }
+  const sp = SECTIONS[SEC].SPACING[who][f] ?? (f - a) / (b - a), v = X().sp[who][f] ?? sp;
+  el.innerHTML = `<b>Bild ${f}: Zwischenbild</b> zwischen ${a} und ${b} · ${nm}: ` +
+    (isOv(who, f) ? `<span style="color:#ff9f0a">von Hand überschrieben</span> <button id="unOv">wieder berechnen lassen</button>`
+                  : `berechnet`) +
+    `<div class="bar"><label>Spacing ${nm} (0 = Bild ${a}, 1 = Bild ${b}) <input type="range" id="spc" min="0" max="1" step=".05" value="${v}"> <output id="spcO">${(+v).toFixed(2)}</output></label>` +
+    (X().sp[who][f] != null ? ` <button id="spcR">Standard (${(+sp).toFixed(2)})</button>` : '') + `</div>`;
+  const spc = $('spc');
+  if (spc) { spc.onpointerdown = () => snap(); spc.oninput = () => { derive.touch = false; X().sp[who][f] = +spc.value; $('spcO').textContent = (+spc.value).toFixed(2); save(); draw(); panelVals(); }; spc.onchange = () => timingPanel(); }
+  if ($('spcR')) $('spcR').onclick = () => { snap(); delete X().sp[who][f]; save(); draw(); panel(); };
+  if ($('unOv')) $('unOv').onclick = () => { snap(); X().ov[who] = X().ov[who].filter(x => x !== f); save(); draw(); panel(); };
+}
+function snap() { undoS.push(JSON.stringify(K)); if (undoS.length > 200) undoS.shift(); redoS.length = 0; derive.touch = true; }
 function undo() { if (!undoS.length) return; redoS.push(JSON.stringify(K)); K = JSON.parse(undoS.pop()); save(); draw(); panel(); }
 function redo() { if (!redoS.length) return; undoS.push(JSON.stringify(K)); K = JSON.parse(redoS.pop()); save(); draw(); panel(); }
 const edited = (w, fr) => JSON.stringify(K[w][fr]) !== JSON.stringify(BASE[w][fr]);
@@ -265,7 +302,7 @@ for (const [id, , , , g, s] of SL) {
   el.onchange = save;
 }
 function panelVals() { for (const [id, , , , g] of SL) { const v = g(pose(who)); $('s_' + id).value = v; $('o_' + id).textContent = v.toFixed(2); } }
-function panel() { document.querySelectorAll('#who button').forEach(b => b.classList.toggle('on', b.dataset.w === who)); panelVals(); }
+function panel() { document.querySelectorAll('#who button').forEach(b => b.classList.toggle('on', b.dataset.w === who)); panelVals(); timingPanel(); }
 document.querySelectorAll('#who button').forEach(b => b.onclick = () => { who = b.dataset.w; panel(); draw(); });
 const act = fn => () => { snap(); fn(pose(who)); save(); draw(); panel(); };
 $('swapA').onclick = act(P => { [P.vA, P.hA] = [P.hA, P.vA]; });
@@ -281,7 +318,7 @@ $('tween').onclick = () => {
   p.vA = p.vA.map((v, i) => i < 2 ? Math.round(v) : +v.toFixed(2)); p.hA = p.hA.map((v, i) => i < 2 ? Math.round(v) : +v.toFixed(2));
   K[who][f] = p; save(); draw(); panel();
 };
-$('reset').onclick = () => { snap(); K[who][f] = clone(BASE[who][f]); save(); draw(); panel(); msg(`Bild ${f} (${who === 'grey' ? 'Grau' : 'Schwarz'}) zurückgesetzt`); };
+$('reset').onclick = () => { snap(); if (K.x) K.x.ov[who] = K.x.ov[who].filter(x => x !== f); derive.touch = false; K[who][f] = clone(BASE[who][f]); save(); draw(); panel(); msg(`Bild ${f} (${who === 'grey' ? 'Grau' : 'Schwarz'}) zurückgesetzt`); };
 $('wipe').onclick = () => { snap(); K = clone(BASE); save(); draw(); panel(); msg('Alles auf Claudes Stand zurückgesetzt (Undo geht)'); };
 
 // ---------- Export / Import ----------
@@ -296,7 +333,14 @@ function fmt(name, KK, only) {
   }
   return s + '};\n';
 }
-const exportAll = () => `// Abschnitt Bild ${SEC}\n` + fmt('KEYS_GREY', K.grey) + '\n' + fmt('KEYS_BLACK', K.black);
+const exportAll = () => {
+  const KF = KFof();
+  if (!KF || !SECTIONS[SEC].bake) return `// Abschnitt Bild ${SEC}\n` + fmt('KEYS_GREY', K.grey) + '\n' + fmt('KEYS_BLACK', K.black);
+  const x = X(), ov = w => fr => x.ov[w].includes(fr);
+  return `// Abschnitt ${SEC}: Keys & Breakdowns, eigenes Spacing, von Hand überschriebene Zwischenbilder\n` +
+    fmt('G', K.grey, fr => !!KF[fr]) + '\n' + fmt('B', K.black, fr => !!KF[fr]) +
+    `\nconst SPACING_EDIT = ${JSON.stringify(x.sp)};\n\n` + fmt('OVERRIDE_GREY', K.grey, ov('grey')) + '\n' + fmt('OVERRIDE_BLACK', K.black, ov('black'));
+};
 const exportEd = () => `// Abschnitt Bild ${SEC} – nur geänderte Bilder\n` + fmt('KEYS_GREY', K.grey, fr => edited('grey', fr)) + '\n' + fmt('KEYS_BLACK', K.black, fr => edited('black', fr));
 function updOut() { $('out').value = exportAll(); }
 async function copy(t) {
@@ -378,7 +422,7 @@ function strip() {
   if (!s.children.length) for (let fr = FIRST; fr <= LAST; fr++) { const b = document.createElement('button');
     b.textContent = fr + (KF && KF[fr] ? ' ' + KF[fr] : ''); if (KF && !KF[fr]) b.classList.add('zw');
     b.title = KF ? (KF[fr] === 'K' ? 'Key' : KF[fr] === 'B' ? 'Breakdown' : 'Zwischenbild (noch nicht ausgearbeitet)') : ''; b.onclick = () => go(fr); s.appendChild(b); }
-  [...s.children].forEach((b, i) => { const fr = FIRST + i; b.classList.toggle('on', fr === f); b.classList.toggle('ed', edited('grey', fr) || edited('black', fr)); b.classList.toggle('mk', hasMark(fr)); });
+  [...s.children].forEach((b, i) => { const fr = FIRST + i; b.classList.toggle('on', fr === f); b.classList.toggle('ed', edited('grey', fr) || edited('black', fr)); b.classList.toggle('mk', hasMark(fr)); b.classList.toggle('ov', !!(K.x && (K.x.ov.grey.includes(fr) || K.x.ov.black.includes(fr)))); });
 }
 function go(fr) { f = clamp(fr, FIRST, LAST); strip(); panel(); seek(); draw(); $('note').value = (M[f] && M[f].note) || ''; }
 $('prev').onclick = () => go(f - 1); $('next').onclick = () => go(f + 1);

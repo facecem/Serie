@@ -72,13 +72,14 @@ const LAG_AT = {                                                                
   black: { 12: { head: .55, torso: 1, hip: 1.9, legs: 1.9, upper: 1.4, fore: 2 },       // Kopf zuerst, Hüfte zuletzt
            14: { head: 1.3, hip: 1.3, fore: 1.8 } },
 };
-function bake(who, P) {
+function bake(who, P, spacing) {   // spacing: optional eigene Werte (Editor), sonst SPACING
   const lerp = (typeof lerpPose !== 'undefined') ? lerpPose : require('./rig.js').lerpPose;
   const ks = Object.keys(P).map(Number).sort((a, b) => a - b), out = {};
   for (let f = 1; f <= 24; f++) {
     if (P[f]) { out[f] = JSON.parse(JSON.stringify(P[f])); continue; }
     const a = ks.filter(k => k < f).pop(), b = ks.find(k => k > f);
-    const t = SPACING[who][f] ?? (f - a) / (b - a);
+    const sp = Object.assign({}, SPACING[who], spacing || {});
+    const t = sp[f] ?? (f - a) / (b - a);
     const L = Object.assign({}, LAG, (LAG_AT[who] || {})[a]);
     const at = e => lerp(P[a], P[b], Math.pow(t, e));
     const q = at(1), h = at(L.head), u = at(L.upper), fo = at(L.fore), to = at(L.torso), hp = at(L.hip), lg = at(L.legs);
@@ -90,7 +91,7 @@ function bake(who, P) {
   }
   return out;
 }
-const S = { first: 1, last: 24, label: 'Schlag 1–24 (Studie 02)', CHOREO, KEYFRAMES, KEYS_GREY: bake('grey', G), KEYS_BLACK: bake('black', B), SPACING, LAG, LAG_AT, POSES_GREY: G, POSES_BLACK: B };
+const S = { first: 1, last: 24, label: 'Schlag 1–24 (Studie 02)', CHOREO, KEYFRAMES, KEYS_GREY: bake('grey', G), KEYS_BLACK: bake('black', B), SPACING, LAG, LAG_AT, bake, POSES_GREY: G, POSES_BLACK: B };
 if (typeof window !== 'undefined') (window.SECTIONS = window.SECTIONS || {})['schlag'] = S;
 if (typeof module !== 'undefined') module.exports = S;
 })();
