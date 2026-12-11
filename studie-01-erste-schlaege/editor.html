@@ -117,7 +117,12 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const SECS = Object.keys(window.SECTIONS).sort((a, b) => SECTIONS[a].first - SECTIONS[b].first);
 const storeKey = id => 'pose-editor-' + id + '-v1';
 const baseOf = id => ({ grey: clone(SECTIONS[id].KEYS_GREY), black: clone(SECTIONS[id].KEYS_BLACK) });
-function keysOf(id) { try { const s = localStorage.getItem(storeKey(id)); if (s) return JSON.parse(s); } catch (e) {} return baseOf(id); }
+// Fingerabdruck von Claudes Stand: ändert sich die Datei (z. B. weil Markierungen umgesetzt wurden),
+// gelten alte Zwischenstände und alte Markierungen nicht mehr.
+const fp = id => { const t = JSON.stringify(baseOf(id)); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return String(h); };
+function fresh(key, id) { try { if (localStorage.getItem(key + '-fp') === fp(id)) return true;
+  localStorage.removeItem(key); localStorage.setItem(key + '-fp', fp(id)); } catch (e) {} return false; }
+function keysOf(id) { try { const k = storeKey(id); if (fresh(k, id)) { const s = localStorage.getItem(k); if (s) return JSON.parse(s); } } catch (e) {} return baseOf(id); }
 let SEC, FIRST, LAST, STORE, BASE, K, MSTORE, M = {}, mode = 'mark', mk = null;
 let f, who = 'grey', drag = null, playing = false, peek = false;
 const undoS = [], redoS = [];
@@ -125,7 +130,7 @@ function loadSection(id) {
   SEC = id; FIRST = SECTIONS[id].first; LAST = SECTIONS[id].last; STORE = storeKey(id);
   BASE = baseOf(id); K = keysOf(id); f = FIRST; undoS.length = redoS.length = 0;
   MSTORE = 'pose-marks-' + id + '-v1'; M = {};
-  try { const m = localStorage.getItem(MSTORE); if (m) M = JSON.parse(m); } catch (e) {}
+  try { if (fresh(MSTORE, id)) { const m = localStorage.getItem(MSTORE); if (m) M = JSON.parse(m); } } catch (e) {}
   document.getElementById('strip').innerHTML = '';
   document.getElementById('sec').value = id;
   try { history.replaceState(null, '', '#bild-' + id); } catch (e) {}

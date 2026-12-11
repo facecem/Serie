@@ -28,3 +28,28 @@ Stand mit 38 korrigierten Posen (Bild 80–98):
 Den Kopf trifft der Finder besser (4,7 statt 9,0 px). Bei Händen und Füßen ist er schlechter, weil Arme vor Kopf und Körper in derselben Farbe verschwinden. Mit mehr Korrekturen wird das Vorwissen genauer. Den Test führen wir nach jedem Abschnitt erneut aus.
 
 Die Originalbilder liegen nicht im Repo. Der Ordner wird zur Laufzeit angegeben.
+
+## Abschnitt 99–117 (erste Markier-Runde)
+
+Markiert wurden 10 von 19 Bildern, insgesamt 15 Glieder. Bis auf einen Kopf waren das alles Arme. Rumpf, Beine und Köpfe der übrigen Bilder hast du so übernommen.
+
+Umgesetzt mit `apply_frame`:
+- Jedes markierte Glied bekommt den Strich, der am besten passt, und jeder Strich wird nur einmal vergeben.
+- Arme werden ganz gesucht (Oberarm, Unterarm, Dehnung bis 2,6×). Ist nur der Unterarm markiert, darf der Oberarm mitgehen, das kostet aber etwas.
+
+Zwei Stellen von Hand nachgezogen: der Kopf von Schwarz in Bild 110 (Strichwinkel übernommen) und die Armzuordnung in Bild 111 (getauscht, damit wie in Bild 110 der hintere Arm schlägt).
+
+```
+python3 posefit.py abschnitt --daten daten.json --bilder <ordner> --von 99 --bis 117
+```
+
+Gelernt wurde nur aus 80–98, gemessen an deiner Freigabe von 99–117:
+
+| | gesamt | Hand vorn | Hand hinten |
+|---|---|---|---|
+| Claudes Vorschlag | 4,8 px | 8,5 px | 22,9 px |
+| Pose-Finder | 13,6 px | 26,3 px | 39,5 px |
+
+Claudes Wert ist zu günstig: Nicht markierte Gelenke zählen als exakt richtig.
+
+**Gelernte Regel:** Der hintere Arm von Grau war in 7 von 10 markierten Bildern falsch. Claude hatte ihn nach hinten gelegt (Oberarm 125–170°), richtig war er vorn am Körper oder beim Gegner (Oberarm −24 bis 75°). Für die nächsten Abschnitte heißt das: Der hintere Arm hängt nicht hinten, er arbeitet mit.

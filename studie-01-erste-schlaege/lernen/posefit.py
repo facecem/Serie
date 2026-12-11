@@ -230,7 +230,7 @@ def sil_only(P, facing, tgt, unk):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('aufgabe', choices=['test', 'vorschlag'])
+    ap.add_argument('aufgabe', choices=['test', 'abschnitt', 'vorschlag'])
     ap.add_argument('--daten', required=True, help='JSON mit Posen (siehe README)')
     ap.add_argument('--bilder', required=True, help='Ordner mit fNNN.png aus dem Video (nicht im Repo)')
     ap.add_argument('--von', type=int); ap.add_argument('--bis', type=int)
@@ -254,6 +254,26 @@ def main():
                     res['claude_alt'].append(np.mean(list(joint_err(D['claude80'][who][str(f)], U, fc).values())))
                     res['finder'].append(np.mean(list(joint_err(found[f], U, fc).values())))
         for k, v in res.items(): print(f'{k:12s} mittlerer Gelenkfehler zu deinen Posen: {np.mean(v):5.1f} px  (Median {np.median(v):5.1f})')
+    elif a.aufgabe == 'abschnitt':
+        # neuer Abschnitt: gelernt wird nur aus allen FRÜHEREN freigegebenen Abschnitten,
+        # verglichen wird mit deiner Freigabe (user<von>) – gegen meinen Vorschlag (claude<von>)
+        tr = [k for k in D if k.startswith('user') and int(k[4:]) < a.von]
+        prior = learn([(P, FACE[w]) for k in tr for w in ('grey', 'black') for P in D[k][w].values()])
+        res = {'claude_alt': [], 'finder': []}; per = {}
+        for who in ('grey', 'black'):
+            fc = FACE[who]; start = None
+            for k in tr: start = D[k][who].get(str(a.von - 1), start)
+            found = run_sequence(range(a.von, a.bis + 1), D[f'claude{a.von}'][who], fc, who, prior, W, a.bilder, start_prev=start)
+            for f in range(a.von, a.bis + 1):
+                U = D[f'user{a.von}'][who][str(f)]
+                for name, P in (('claude_alt', D[f'claude{a.von}'][who][str(f)]), ('finder', found[f])):
+                    e = joint_err(P, U, fc); res[name].append(np.mean(list(e.values())))
+                    for j, v in e.items(): per.setdefault((name, j), []).append(v)
+        print(f'gelernt aus {len(tr)} Abschnitt(en), getestet auf {a.von}-{a.bis}')
+        for k, v in res.items(): print(f'{k:12s} mittlerer Gelenkfehler zu deinen Posen: {np.mean(v):5.1f} px  (Median {np.median(v):5.1f})')
+        js = sorted({j for _, j in per})
+        print('Gelenk   ' + ' '.join(f'{j:>6s}' for j in js))
+        for name in res: print(f'{name:9s}' + ' '.join(f'{np.mean(per[name, j]):6.1f}' for j in js))
     else:
         prior = learn([(D['user80'][w][f], FACE[w]) for w in ('grey', 'black') for f in D['user80'][w]])
         out = {}
@@ -287,6 +307,58 @@ def chamfer(A, B):
     d = np.hypot(A[:, None, 0] - B[None, :, 0], A[:, None, 1] - B[None, :, 1])
     return d.min(1).mean() + d.min(0).mean()
 
+STRETCH = np.array([1, 1.15, 1.3, 1.5, 1.75, 2.0, 2.3, 2.6])
+
+def fit_arm(neck, A, idx, S, step=3):
+    """Ganzer Arm (Oberarm, Unterarm, Dehnung) auf den Strich S. idx: markierte Teile (0=ober, 1=unter).
+    Auch bei nur 'unter' darf der Oberarm mitgehen (der Unterarm hängt am Ellbogen), kostet aber etwas."""
+    u0, f0 = A[0], A[1]; s0 = A[2] if len(A) > 2 else 1.0
+    g = np.arange(-180, 180, step, dtype=float)
+    U, F, Sg = np.meshgrid(g, g, STRETCH, indexing='ij'); U, F, Sg = U.ravel(), F.ravel(), Sg.ravel()
+    r = np.pi / 180
+    E = np.stack([neck[0] + np.cos(U * r) * 34 * Sg, neck[1] + np.sin(U * r) * 34 * Sg], 1)
+    H = np.stack([E[:, 0] + np.cos(F * r) * 27 * Sg, E[:, 1] + np.sin(F * r) * 27 * Sg], 1)
+    N = np.broadcast_to(np.array(neck, float), E.shape)
+    t = np.linspace(0, 1, 8)[None, :, None]
+    segs = ([(N, E)] if 0 in idx else []) + ([(E, H)] if 1 in idx else [])
+    X = np.concatenate([a[:, None] + (b - a)[:, None] * t for a, b in segs], 1)     # (n, m, 2)
+    cost = np.empty(len(U))
+    for i in range(0, len(U), 4000):
+        d = np.hypot(X[i:i+4000, :, None, 0] - S[None, None, :, 0], X[i:i+4000, :, None, 1] - S[None, None, :, 1])
+        cost[i:i+4000] = d.min(2).mean(1) + d.min(1).mean(1)
+    wd = lambda a, b: np.abs((a - b + 180) % 360 - 180)
+    cost += (0.06 if 0 not in idx else 0.01) * wd(U, u0) + (0.06 if 1 not in idx else 0.01) * wd(F, f0)
+    cost += 6 * np.abs(Sg - 1)
+    j = int(np.argmin(cost)); out = [round(float(U[j])), round(float(F[j]))]
+    return out + ([round(float(Sg[j]), 2)] if Sg[j] != 1 else [])
+
+def apply_frame(poses, mark, facings={'grey': 1, 'black': -1}):
+    """Alle Markierungen eines Bildes: jedem markierten Glied den passenden Strich zuordnen
+    (jeder Strich nur einmal, billigste Zuordnung zuerst), dann umsetzen."""
+    strokes = [np.array(s, float) for s in mark.get('striche', [])]
+    groups = []
+    for w in ('grey', 'black'):
+        gs = {}
+        for b in mark.get(w, []): gs.setdefault(b.split('_')[0], []).append(b)
+        groups += [(w, g, bs) for g, bs in gs.items()]
+    trials = {}
+    for gi, (w, g, bs) in enumerate(groups):
+        for si, S in enumerate(strokes):
+            Q, _ = apply_marks(poses[w], facings[w], bs, [S.tolist()])
+            o = solve(Q, facings[w])
+            seg = CHAIN.get(g, ('hip', 'neck') if g == 'rumpf' else ('neck', 'head'))
+            if g.endswith('Arm') and len(bs) == 1: seg = seg[:2] if bs[0].endswith('ober') else seg[1:]
+            trials[gi, si] = (chamfer(_samples(o, seg), S), Q)
+    out = {w: clone(p) for w, p in poses.items()}; used, done, offen = set(), set(), []
+    for (gi, si), (c, Q) in sorted(trials.items(), key=lambda kv: kv[1][0]):
+        if gi in done or si in used: continue
+        w, g, bs = groups[gi]
+        Q2, _ = apply_marks(out[w], facings[w], bs, [strokes[si].tolist()])
+        out[w] = Q2; done.add(gi); used.add(si)
+    for gi, (w, g, bs) in enumerate(groups):
+        if gi not in done: offen.append(f'{w} {g}: kein Strich übrig')
+    return out, offen
+
 def apply_marks(P, facing, bones, strokes):
     """bones: markierte Glieder einer Figur; strokes: Soll-Striche des Bildes. Gibt neue Pose + offene Punkte."""
     P = clone(P); offen = []
@@ -305,18 +377,8 @@ def apply_marks(P, facing, bones, strokes):
         st = min(strokes, key=lambda s: chamfer(S0, np.array(s, float)))   # nächstliegender Strich
         S = np.array(st, float)
         if g in ('vArm', 'hArm'):
-            k = 'vA' if g == 'vArm' else 'hA'; best = None
-            U = range(-180, 180, 3) if 0 in idx else [P[k][0]]
-            F = range(-180, 180, 3) if 1 in idx else [None]
-            for u in U:
-                for fo in F:
-                    Q = clone(P); Q[k] = list(Q[k]); du = u - P[k][0]
-                    Q[k][0] = u; Q[k][1] = fo if fo is not None else P[k][1] + du   # Unterarm dreht mit
-                    for s in ((1, 1.15, 1.3) if idx == [0, 1] else (Q[k][2] if len(Q[k]) > 2 else 1,)):
-                        Q2 = clone(Q); Q2[k] = Q2[k][:2] + ([s] if s != 1 else [])
-                        c = chamfer(_samples(solve(Q2, facing), seg), S)
-                        if best is None or c < best[0]: best = (c, Q2)
-            P = best[1]
+            k = 'vA' if g == 'vArm' else 'hA'
+            P[k] = fit_arm(o['neck'], P[k], idx, S)
         elif g in ('vBein', 'hBein'):
             k = 'vB' if g == 'vBein' else 'hB'; best = None
             ys = S[:, 1]; foot = S[np.argmax(ys)]          # unterstes Ende des Strichs = Fuß
