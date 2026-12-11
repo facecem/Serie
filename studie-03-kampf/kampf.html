@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Studie 03 – Grau gegen Schwarz (3 Minuten auf Einsern)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#1b1d22; --panel:#262931; --fg:#e8e8ea; --mut:#9a9ca3; --acc:#e0b03c; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.45 system-ui, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 18px; margin: 4px 0 12px; }
+  canvas { width:100%; height:auto; display:block; border-radius:6px; background:#bebebe; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0; }
+  button, select { background:var(--panel); color:var(--fg); border:1px solid #3a3d47; border-radius:4px; padding:5px 10px; font:inherit; cursor:pointer; }
+  label { color:var(--mut); display:flex; gap:4px; align-items:center; cursor:pointer; }
+  #slider { flex:1; min-width:200px; }
+  #info { font-variant-numeric: tabular-nums; color:var(--mut); min-width: 190px; }
+  #act { color:var(--acc); font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+<h1>Studie 03 – Grau gegen Schwarz (3 Minuten, 4320 Bilder, auf Einsern)</h1>
+<canvas id="cv" width="854" height="480"></canvas>
+<div class="bar">
+  <button id="play">▶ Play</button>
+  <button id="prev">◀ Bild</button>
+  <button id="next">Bild ▶</button>
+  <input id="slider" type="range" min="1" max="4320" value="1">
+  <span id="info"></span>
+</div>
+<div class="bar">
+  <label>Tempo <select id="speed"><option value="1">1×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option></select></label>
+  <label><input type="checkbox" id="rig"> Rig zeigen</label>
+  <label><input type="checkbox" id="fxOff"> Effekte aus</label>
+  <label><input type="checkbox" id="camOff"> Kamera fest</label>
+  <span id="act"></span>
+</div>
+</main>
+<script src="../studie-01-erste-schlaege/rig.js"></script>
+<script src="kampf-daten.js"></script>
+<script>
+const KD = window.KAMPF, LAST = KD.LAST, FPS = KD.FPS, GROUND = 376, TAU = Math.PI * 2;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const opt = id => document.getElementById(id).checked;
+const FACE = { grey: 1, black: -1 };
+const POSE = { grey: KD.GREY, black: KD.BLACK };
+const NOSM = { grey: new Set(KD.NOSMEAR.grey), black: new Set(KD.NOSMEAR.black) };
+const pose = (who, f) => POSE[who][Math.max(0, Math.min(LAST - 1, f - 1))];
+const posePt = (who, f) => {                          // auch Bruchteile (für Wischer)
+  const a = Math.floor(f), t = f - a; if (t < 1e-6) return pose(who, a);
+  return lerpPose(pose(who, a), pose(who, a + 1), t);
+};
+
+// ---------- Kamera: folgt der Mitte beider Hüften, zoomt nach Abstand, weich nachgezogen ----------
+const CAM = [];
+(function () {
+  let cx = 0, z = 1, cy = 0;
+  for (let f = 1; f <= LAST; f++) {
+    const g = pose('grey', f), b = pose('black', f);
+    const mx = (g.hip[0] + b.hip[0]) / 2, d = Math.abs(b.hip[0] - g.hip[0]);
+    const hy = Math.min(g.hip[1], b.hip[1]);
+    const tz = Math.max(.72, Math.min(1.18, 1.16 - (d - 160) / 520)) + (KD.PUNCH[f] || 0);
+    const ty = Math.min(0, (hy - 290) * .5);
+    if (f === 1) { cx = mx; z = tz; cy = ty; }
+    cx += (mx - cx) * .12; z += (tz - z) * ((KD.PUNCH[f] || 0) > 0 ? .5 : .06); cy += (ty - cy) * .1;
+    CAM[f] = { cx, z, cy };
+  }
+})();
+function camOf(f) { return opt('camOff') ? { cx: 427, z: 1, cy: 0 } : CAM[f]; }
+function applyCam(c, sx = 0, sy = 0) {
+  // Welt -> Bild: horizontal um cx, vertikal so, dass der Boden bei y≈372 bleibt
+  ctx.setTransform(c.z, 0, 0, c.z, 427 - c.cx * c.z + sx, 372 - 372 * c.z - c.cy * c.z + sy);
+}
+
+// ---------- Boden: feine Flecken, damit man die Kamerafahrt spürt ----------
+const SPECK = []; { let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let x = -1500; x < 2500; x += 22) SPECK.push([x + r() * 20, 373 + r() * r() * 70, 1 + r() * 3, .05 + r() * .08]); }
+
+// ---------- Effekte ----------
+function drawFX(f) {
+  for (const e of KD.FX) {
+    if (f < e.f[0] || f > e.f[1]) continue;
+    const age = (f - e.f[0]) / Math.max(1, e.f[1] - e.f[0] + 1);
+    ctx.save();
+    if (e.type === 'burst') {
+      const g = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, e.r * 1.6);
+      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 1.6, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#fff';
+      for (let i = 0; i < 11; i++) {
+        const a = i / 11 * TAU + (e.x % 7) * .3, l = e.r * (.8 + ((i * 37 + e.f[0]) % 10) / 9);
+        ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a - .09) * 7, e.y + Math.sin(a - .09) * 7);
+        ctx.lineTo(e.x + Math.cos(a) * l, e.y + Math.sin(a) * l); ctx.lineTo(e.x + Math.cos(a + .09) * 7, e.y + Math.sin(a + .09) * 7); ctx.fill();
+      }
+    } else if (e.type === 'star') {
+      ctx.strokeStyle = `rgba(255,255,255,${1 - age})`; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+      const r = e.r * (1 + age * 1.2);
+      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4 + .3; ctx.beginPath(); ctx.moveTo(e.x - Math.cos(a) * r, e.y - Math.sin(a) * r); ctx.lineTo(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r); ctx.stroke(); }
+    } else if (e.type === 'ring') {
+      const k = 1 + age * 1.6;
+      for (const [w, al] of [[5, .5], [2, .9]]) { ctx.strokeStyle = `rgba(255,255,255,${al * (1 - age)})`; ctx.lineWidth = w; ctx.beginPath(); ctx.ellipse(e.x, e.y, (e.rx || e.r * .5) * k, (e.ry || e.r) * k, 0, 0, TAU); ctx.stroke(); }
+    } else if (e.type === 'shock') {           // Clash: große Druckwelle + Bodenwelle
+      const r = e.r * (1 + age * 5);
+      ctx.strokeStyle = `rgba(255,255,255,${.9 * (1 - age)})`; ctx.lineWidth = 6 * (1 - age) + 1;
+      ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, TAU); ctx.stroke();
+      ctx.lineWidth = 3 * (1 - age) + .5; ctx.beginPath(); ctx.ellipse(e.x, 372, r * 1.6, r * .18, 0, 0, TAU); ctx.stroke();
+    } else if (e.type === 'lines') {
+      const c = Math.cos(e.ang * Math.PI / 180), s = Math.sin(e.ang * Math.PI / 180); ctx.lineCap = 'round';
+      for (let i = 0; i < e.n; i++) {
+        const off = (i - (e.n - 1) / 2) * 8, l = e.len * (1 - Math.abs(i - (e.n - 1) / 2) * .15) * (1 - age * .5);
+        const x0 = e.x - s * off + c * 6, y0 = e.y + c * off + s * 6;
+        ctx.strokeStyle = i % 2 ? 'rgba(255,255,255,.85)' : 'rgba(25,25,25,.7)'; ctx.lineWidth = i % 2 ? 2 : 1.5;
+        ctx.beginPath(); ctx.moveTo(x0 + c * age * 20, y0 + s * age * 20); ctx.lineTo(x0 + c * (l + age * 20), y0 + s * (l + age * 20)); ctx.stroke();
+      }
+    } else if (e.type === 'sparks') {
+      ctx.strokeStyle = '#fff'; ctx.lineCap = 'round';
+      for (let i = 0; i < e.n; i++) {
+        const a = (e.ang + (i / (e.n - 1) - .5) * 140 + ((i * 53) % 17 - 8)) * Math.PI / 180, d0 = 8 + age * 36, l = 10 * (1 - age) + 3;
+        ctx.globalAlpha = 1 - age * .8; ctx.lineWidth = 2.2 - age;
+        ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * d0, e.y + Math.sin(a) * d0); ctx.lineTo(e.x + Math.cos(a) * (d0 + l), e.y + Math.sin(a) * (d0 + l)); ctx.stroke();
+      }
+    } else if (e.type === 'whoosh') {          // Luftzug bei Ausweichen
+      const c = Math.cos(e.ang * Math.PI / 180); ctx.strokeStyle = `rgba(255,255,255,${.6 * (1 - age)})`; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+      for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(e.x - c * 30, e.y + i * 9); ctx.lineTo(e.x + c * 18, e.y + i * 9 - 2); ctx.stroke(); }
+    } else if (e.type === 'dust') {
+      const life = 1 - age;
+      for (let i = 0; i < 9; i++) {
+        const a = i * 2.4 + e.x * .01, d = e.r * .5 * (.4 + age * 1.2);
+        const x = e.x + Math.cos(a) * d, y = e.y + Math.sin(a) * d * .6 - age * 12, r = e.r * (.35 + age * .5);
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(235,235,235,${.35 * life})`); g.addColorStop(1, 'rgba(235,235,235,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+      }
+    } else if (e.type === 'cloud') {
+      const life = 1 - age;
+      for (let i = 0; i < e.n; i++) {
+        const side = i % 2 ? 1 : -1, sp = ((i * 29) % 11) / 11;
+        const x = e.x + side * (6 + sp * e.r * 1.6) * (.5 + age), y = e.y - 4 - age * (10 + sp * 14) - ((i * 17) % 7), r = e.r * (.45 + sp * .35 + age * .6);
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(232,232,232,${.5 * life})`); g.addColorStop(1, 'rgba(232,232,232,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+      }
+    } else if (e.type === 'skid') {            // Schleifspur am Boden
+      ctx.strokeStyle = `rgba(90,90,90,${.35 * (1 - age)})`; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      for (const dy of [0, 5]) { ctx.beginPath(); ctx.moveTo(e.x - e.len, 371 + dy); ctx.lineTo(e.x + e.len, 371 + dy); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+}
+
+// ---------- Wischer: automatisch, wenn Hand oder Fuß in einem Bild weit fliegt (nicht im Trefferbild) ----------
+const smA = document.createElement('canvas'), smB = document.createElement('canvas');
+smA.width = smB.width = 854; smA.height = smB.height = 480;
+const CH = { vA: ['neck', 'e1', 'h1'], hA: ['neck', 'e2', 'h2'], vB: ['hip', 'k1', 'f1'], hB: ['hip', 'k2', 'f2'] };
+function smearFor(who, f, rgb, cam) {
+  if (f < 2 || NOSM[who].has(f)) return;
+  if (pose(who, f).hip[1] > 336 && pose(who, f - 1).hip[1] > 336) return;     // am Boden: nicht verwischen
+  const a = solvePose(pose(who, f - 1), FACE[who]), b = solvePose(pose(who, f), FACE[who]);
+  const fast = Object.values(CH).filter(c => Math.hypot(b[c[2]][0] - a[c[2]][0], b[c[2]][1] - a[c[2]][1]) > 34);
+  if (!fast.length) return;
+  const N = 14, P = []; for (let i = 0; i <= N; i++) P.push(solvePose(posePt(who, f - 1 + i / N), FACE[who]));
+  const x = smA.getContext('2d');
+  x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, 854, 480);
+  x.setTransform(cam.z, 0, 0, cam.z, 427 - cam.cx * cam.z, 372 - 372 * cam.z - cam.cy * cam.z);
+  x.globalCompositeOperation = 'lighten'; x.lineCap = 'round'; x.lineJoin = 'round'; x.lineWidth = STYLE.line;
+  for (let i = 0; i < N; i++) {
+    const v = Math.round(255 * Math.pow((i + 1) / N, 1.6) * .75); x.fillStyle = x.strokeStyle = `rgb(${v},${v},${v})`;
+    for (const c of fast) {
+      for (let s = 0; s < 2; s++) { const p0 = P[i], p1 = P[i + 1], j = c[s], k = c[s + 1];
+        x.beginPath(); x.moveTo(...p0[j]); x.lineTo(...p0[k]); x.lineTo(...p1[k]); x.lineTo(...p1[j]); x.closePath(); x.fill(); }
+      x.beginPath(); bend(x, P[i + 1][c[0]], P[i + 1][c[1]], P[i + 1][c[2]]); x.stroke();
+    }
+  }
+  const img = x.getImageData(0, 0, 854, 480), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const al = d[i]; d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; d[i + 3] = al; }
+  smB.getContext('2d').putImageData(img, 0, 0);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.filter = 'blur(3.5px)'; ctx.drawImage(smB, 0, 0); ctx.restore();
+}
+
+function render(f) {
+  const cam = camOf(f), fxOn = !opt('fxOff');
+  const sh = fxOn ? (KD.SHAKE[f] || 0) : 0, sx = sh ? ((f % 2) ? 1 : -1) * sh : 0, sy = sh ? ((f % 3) - 1) * sh * .6 : 0;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.filter = 'none';
+  ctx.fillStyle = '#bebebe'; ctx.fillRect(0, 0, 854, 480);
+  const v = ctx.createRadialGradient(427, 260, 100, 427, 260, 560);
+  v.addColorStop(0, 'rgba(255,255,255,.06)'); v.addColorStop(1, 'rgba(0,0,0,.1)'); ctx.fillStyle = v; ctx.fillRect(0, 0, 854, 480);
+  applyCam(cam, sx, sy);
+  ctx.fillStyle = '#7a7a7a';
+  for (const s of SPECK) { ctx.globalAlpha = s[3]; ctx.beginPath(); ctx.ellipse(s[0], s[1], s[2] * 2.2, s[2] * .5, 0, 0, TAU); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  const g = solvePose(pose('grey', f), 1), b = solvePose(pose('black', f), -1);
+  for (const q of [g, b]) { ctx.save(); ctx.transform(1, 0, -.28, .3, .28 * GROUND, .7 * GROUND); ctx.filter = 'blur(2px)'; drawStick(ctx, q, '#3c3c3c', .28, 1); ctx.restore(); }
+  if (fxOn) { const c2 = Object.assign({}, cam); c2.cx -= sx / cam.z; c2.cy -= sy / cam.z; smearFor('grey', f, [75, 75, 75], c2); smearFor('black', f, [0, 0, 0], c2); applyCam(cam, sx, sy); }
+  drawStick(ctx, g, '#666', 1, 1); drawStick(ctx, b, '#000', 1, -1);
+  if (fxOn) drawFX(f);
+  if (opt('rig')) { drawBones(ctx, g); drawBones(ctx, b); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // Impact-Frame: Negativ – Hintergrund schwarz, Figuren hell
+  if (fxOn && KD.IMPACT[f]) {
+    const img = ctx.getImageData(0, 0, 854, 480), d = img.data;
+    for (let i = 0; i < d.length; i += 4) { const l = d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; const o = Math.max(0, Math.min(255, 255 - l * 1.32)); d[i] = d[i + 1] = d[i + 2] = o; }
+    ctx.putImageData(img, 0, 0);
+  }
+  // Abblende am Ende
+  if (f > KD.FADE) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, (f - KD.FADE) / (LAST - KD.FADE))})`; ctx.fillRect(0, 0, 854, 480); }
+}
+
+// ---------- UI ----------
+let frame = 1, playing = false, acc = 0, last = 0;
+const slider = document.getElementById('slider'), info = document.getElementById('info');
+function show() {
+  render(frame); slider.value = frame;
+  const s = frame / FPS; info.textContent = `Bild ${frame} · ${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}.${String(Math.floor((s % 1) * 100)).padStart(2, '0')}`;
+  const m = KD.MARKS.filter(m => m.f <= frame).pop(); document.getElementById('act').textContent = m ? m.text : '';
+}
+function tick(t) {
+  if (!playing) return;
+  acc += (t - last) * +document.getElementById('speed').value; last = t;
+  while (acc >= 1000 / FPS) { acc -= 1000 / FPS; frame = frame >= LAST ? 1 : frame + 1; }
+  show(); requestAnimationFrame(tick);
+}
+document.getElementById('play').onclick = () => { playing = !playing; document.getElementById('play').textContent = playing ? '❚❚ Pause' : '▶ Play'; if (playing) { last = performance.now(); acc = 0; requestAnimationFrame(tick); } };
+document.getElementById('prev').onclick = () => { frame = Math.max(1, frame - 1); show(); };
+document.getElementById('next').onclick = () => { frame = Math.min(LAST, frame + 1); show(); };
+slider.oninput = () => { frame = +slider.value; show(); };
+document.querySelectorAll('input[type=checkbox]').forEach(c => c.onchange = show);
+addEventListener('keydown', e => { if (e.key === 'ArrowRight') document.getElementById('next').click(); if (e.key === 'ArrowLeft') document.getElementById('prev').click(); if (e.key === ' ') { e.preventDefault(); document.getElementById('play').click(); } });
+window.renderFrame = f => { frame = f; show(); };
+show();
+</script>
+</body>
+</html>
