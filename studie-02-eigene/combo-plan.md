@@ -41,4 +41,5 @@ Etwa 22 Posen (Keys und Breakdowns), dazu jedes Bild auf Einsern über Spacing u
 - Key-Blatt fertig: `combo-keyblatt.png` (29 Posen, Keys und Breakdowns). Posen in `studie-01-erste-schlaege/posen-combo.js`.
 - Alle Treffer berühren ihr Ziel (Faust bzw. Fuß gegen Deckung, Rumpf, Kinn, Kopf, Brust).
 - Im Editor als Abschnitt „Combo 1–64 (Studie 02b)“, dort direkt korrigierbar.
-- Nächster Schritt: Blocking-Video.
+- Blocking fertig: `combo-blocking.mp4` (24 fps) und `combo-blocking-langsam.mp4` (6 fps). Beim Zusammenklappen und Taumeln zeigen die Knie von Schwarz jetzt nach vorn.
+- Nächster Schritt: alle 64 Bilder auf Einsern.
