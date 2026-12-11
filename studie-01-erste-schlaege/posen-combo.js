@@ -59,8 +59,8 @@ const G = {
   54: { hip:[496,296], torso:-162, tLen:.90, head:-104, vA:[148,104], hA:[-148,-172], vB:L(500,369,'f'), hB:L(572,278,'b') },
   56: { hip:[498,300], torso:-125, tLen:.86, head:-75, vA:[140,-150], hA:[170,-160], vB:L(500,369,'f'), hB:L(530,322,'f',.7) },
   // Landung, zurück in die Deckung
-  58: { hip:[506,306], torso:-100, tLen:.85, head:-72, vA:[60,-80],  hA:[92,-58],  vB:L(470,369,'b'), hB:L(552,369,'f') },
-  60: { hip:[500,310], torso:-86, tLen:.84, head:-64, vA:[50,-78],  hA:[88,-52],  vB:L(456,369,'b'), hB:L(550,369,'f') },
+  58: { hip:[506,306], torso:-100, tLen:.85, head:-72, vA:[60,-80],  hA:[92,-58],  vB:L(470,369,'f'), hB:L(552,369,'f') },
+  60: { hip:[500,310], torso:-86, tLen:.84, head:-64, vA:[50,-78],  hA:[88,-52],  vB:L(456,369,'f'), hB:L(550,369,'f') },
   64: { hip:[494,306], torso:-78, tLen:.85, head:-62, vA:[45,-75],  hA:[85,-50],  vB:L(442,369,'b'), hB:L(546,369,'f') },
 };
 
@@ -109,11 +109,32 @@ const B = {
 // Einser: Zwischenbilder aus Keys/Breakdowns (wie beim ersten Schlag)
 //  - SPACING: Lage jedes Zwischenbildes zwischen seinen beiden Posen (0 = vorige, 1 = nächste); fehlt ein Wert: gleichmäßig
 //  - Overlap: jedes Körperteil bekommt eine eigene Kurve t^e (e > 1 hängt nach, e < 1 führt)
-// Feinarbeit an Spacing und Overlap kommt im Schritt "alle 64 Bilder".
 // ---------------------------------------------------------------
-const SPACING = { grey: {}, black: {} };
+const SPACING = {
+  grey:  { 2:.25, 3:.7,  5:.6,  7:.55, 9:.5,  12:.5,  14:.3, 15:.7,  17:.6,  19:.5, 21:.5, 23:.6,  25:.35,  28:.65,
+           30:.45, 31:.8,  33:.4, 35:.6,  37:.6,  39:.4, 40:.75,  42:.3, 43:.7,  45:.2, 46:.5, 47:.8,  49:.5,
+           51:.3, 52:.7,  55:.4,  57:.6,  59:.55,  61:.4, 62:.7, 63:.9 },
+  black: { 2:.3, 3:.75,  5:.5,  7:.75, 9:.5,  12:.8,  14:.5, 15:.8,  17:.5,  19:.75, 21:.6,  28:.8,
+           30:.35, 31:.7,  37:.8,  39:.5, 40:.8,  42:.4, 43:.75,  45:.25, 46:.5, 47:.75,  49:.5,  51:.5, 52:.8,
+           55:.55,  57:.45,  59:.6,  61:.5, 62:.8, 63:.95 },
+};
 const LAG = { head: 1.5, upper: 1.15, fore: 1.6, torso: 1, hip: 1, legs: 1 };
-const LAG_AT = { grey: {}, black: {} };
+const LAG_AT = {                                                                          // je Abschnitt (Startbild)
+  grey:  { 16: { hip: .8, torso: .85, fore: 1.7 },                                      // Leberhaken: Hüfte dreht zuerst
+           24: { hip: .8, torso: .9, upper: 1.2, fore: 1.5 },                           // Aufwärtshaken aus den Beinen
+           26: { fore: 1.3 },
+           32: { hip: .85, fore: 1.6 },                                                 // Kopfhaken: Unterarm peitscht nach
+           44: { torso: .8 },
+           50: { torso: .85, legs: .75, upper: 1.3 } },                                 // Tritt: Fuß kommt früh an
+  black: { 11: { head: .6, upper: 1.4, fore: 1.8 },                                     // Deckung bricht: Kopf zuckt zuerst
+           18: { torso: .8, hip: .7, head: 1.6, fore: 1.8 },                            // Leber: Rumpf klappt zuerst, Kopf hängt nach
+           27: { head: .5, torso: .8, hip: 1.6, legs: 1.8, upper: 1.5, fore: 2 },       // Kinn: Kopf zuerst, Hüfte zuletzt
+           36: { head: .45, hip: 1.5, legs: 1.6, fore: 2 },                             // Kopf peitscht weg
+           53: { torso: .7, hip: .8, head: 1.8, upper: 1.6, fore: 2.2 },                // Brust zuerst, Kopf und Arme hängen nach
+           54: { head: 1.4, legs: 1.5, fore: 1.6 },
+           56: { head: 1.5, legs: 1.4 },
+           58: { head: 1.6, fore: 1.8, legs: 1.4 } },                                   // Aufprall: Kopf und Glieder federn nach
+};
 function bake(who, P, spacing) {   // spacing: optional eigene Werte (Editor), sonst SPACING
   const lerp = (typeof lerpPose !== 'undefined') ? lerpPose : require('./rig.js').lerpPose;
   const ks = Object.keys(P).map(Number).sort((a, b) => a - b), out = {};

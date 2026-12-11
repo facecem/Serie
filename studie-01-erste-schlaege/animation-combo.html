@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Studie 02b – Combo auf Einsern</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#1b1d22; --panel:#262931; --fg:#e8e8ea; --mut:#9a9ca3; --acc:#e0b03c; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.45 system-ui, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 18px; margin: 4px 0 12px; }
+  canvas { width:100%; height:auto; display:block; border-radius:6px; background:#bebebe; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0; }
+  button, select { background:var(--panel); color:var(--fg); border:1px solid #3a3d47; border-radius:4px; padding:5px 10px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  label { color:var(--mut); display:flex; gap:4px; align-items:center; cursor:pointer; }
+  #slider { flex:1; min-width:200px; }
+  #info { font-variant-numeric: tabular-nums; color:var(--mut); min-width: 170px; }
+  #beat { color:var(--acc); font-weight:600; }
+  #beatTxt { color:var(--mut); }
+  details { background:var(--panel); border-radius:6px; padding:8px 12px; margin-top:12px; }
+  summary { cursor:pointer; font-weight:600; }
+  table { border-collapse:collapse; width:100%; margin-top:6px; }
+  td, th { text-align:left; padding:3px 6px; border-bottom:1px solid #333; vertical-align:top; }
+  th { color:var(--mut); font-weight:500; }
+</style>
+</head>
+<body>
+<main>
+<h1>Studie 02b – Combo: Grau nimmt Schwarz auseinander (64 Bilder, 24 fps, auf Einsern)</h1>
+<canvas id="cv" width="854" height="480"></canvas>
+<div class="bar">
+  <button id="play">▶ Play</button>
+  <button id="prev">◀ Bild</button>
+  <button id="next">Bild ▶</button>
+  <input id="slider" type="range" min="1" max="64" value="1">
+  <span id="info"></span>
+</div>
+<div class="bar">
+  <label>Tempo <select id="speed"><option value="1">1×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option><option value="0.1">0.1×</option></select></label>
+  <label><input type="checkbox" id="loop" checked> Loop</label>
+  <label><input type="checkbox" id="onion"> Zwiebelhaut (±1)</label>
+  <label><input type="checkbox" id="rig"> Rig zeigen</label>
+  <label><input type="checkbox" id="keysOnly"> Nur Keyposen</label>
+  <label><input type="checkbox" id="noOverlap"> Ohne Overlap</label>
+  <label><input type="checkbox" id="fxOff"> Effekte aus</label>
+</div>
+<div><span id="beat"></span> <span id="beatTxt"></span></div>
+
+<details open>
+<summary>So ist das gebaut</summary>
+<p><b>1. Plan zuerst</b> (<code>studie-02-eigene/combo-plan.md</code>): Grau zerlegt Schwarz Schicht für Schicht – Deckung, Körper, Kopf, Stand. Rhythmus <code>ta-ta · TA ·· TA-ta · · · TAAA</code>.</p>
+<p><b>2. Keys & Breakdowns von Hand</b> (<code>posen-combo.js</code>): 29 Posen, alle neu gestellt, nichts aus einer Bibliothek.</p>
+<p><b>3. Einser:</b> jedes der 64 Bilder ist eine eigene Pose aus <code>SPACING</code> (Schläge kommen früh an, Reaktionen schnappen, danach Moving Holds).</p>
+<p><b>4. Overlap</b> je Treffer anders: Leber – der Rumpf klappt zuerst, der Kopf hängt nach; Kinn – der Kopf fliegt zuerst, die Hüfte zuletzt; Brust – die Brust geht weg, Kopf und Arme hängen nach.</p>
+<p><b>5. Effekte</b> je Treffer eigene: Jab 1 kurzer Ruck, Jab 2 Funken, Leber flacher Wisch + Druckwelle (kein Blitz), Kinn senkrechter Wisch + Blitz + Streifen nach oben, Kopf gebogener Wisch + Rauch, Tritt Bein-Wisch + großer Blitz + Staub, Aufprall Staubwolke.</p>
+<table id="beats"><tr><th>Bild</th><th>Beat</th><th>Schwarz</th><th>Grau</th></tr></table>
+</details>
+</main>
+
+<script src="rig.js"></script>
+<script src="posen-combo.js"></script>
+<script>
+// Studie 02b: Combo, 64 Bilder auf Einsern (Keys + Breakdowns von Hand, Zwischenbilder aus Spacing & Overlap)
+const SEC = SECTIONS['combo'];
+const KG = SEC.KEYS_GREY, KB = SEC.KEYS_BLACK, CH = SEC.CHOREO;
+const FIRST = 1, LAST = 64, FPS = 24, GROUND = 376, TAU = Math.PI*2;
+
+// ---------------------------------------------------------------
+// Spacing: Lage jedes Zwischenbildes zwischen seinen Keys (0 = voriger Key, 1 = nächster)
+// ---------------------------------------------------------------
+const SPACING = {
+  // nach dem Treffer bleibt die Pose stehen (≈.3), Schläge kommen früh an (≈.75)
+  // jedes Bild ist ein Key – die Tabelle bleibt leer, Bruchteile (für Wische) laufen linear
+  grey: {}, black: {},
+};
+// Overlap: wie weit Kopf und Unterarme im Zwischenbild zurückbleiben (Anteil von t)
+const DRAG = 0.7;
+
+function keyNeighbors(K, f) {
+  const ks = Object.keys(K).map(Number).sort((a,b)=>a-b);
+  return [ks.filter(k=>k<=f).pop(), ks.find(k=>k>f)];
+}
+
+// Pose in Gelenkwinkeln für ein Bild (auch Zwischen-Bilder mit Bruchteil, für Smears)
+function rigPose(who, f, noOverlap) {
+  const K = who === 'grey' ? KG : KB;
+  const fi = Math.floor(f);
+  if (K[f]) return K[f];
+  const [a, b] = keyNeighbors(K, fi);
+  if (b == null) return K[a];
+  // Spacing: ganzzahlige Zwischenbilder aus der Tabelle, Bruchteile linear dazwischen
+  const tOf = x => {
+    if (x <= a) return 0; if (x >= b) return 1;
+    if (Number.isInteger(x)) return SPACING[who][x] ?? (x - a) / (b - a);
+    const lo = Math.floor(x), hi = lo + 1;
+    return tOf(lo) + (tOf(hi) - tOf(lo)) * (x - lo);
+  };
+  const t = tOf(f), opts = { spin: K[b].spin };
+  const P = lerpPose(K[a], K[b], t, opts);
+  if (noOverlap) return P;
+  const L = lerpPose(K[a], K[b], t * DRAG, opts);          // nachhängende Teile
+  P.head = L.head;
+  P.vA = [P.vA[0], L.vA[1], P.vA[2]];
+  P.hA = [P.hA[0], L.hA[1], P.hA[2]];
+  return P;
+}
+const FACING = { grey: 1, black: -1 };
+function poseAt(who, f) {
+  const ko = opt('keysOnly');
+  if (ko) { const K = who === 'grey' ? KG : KB; f = keyNeighbors(K, Math.floor(f))[0]; }
+  return solvePose(rigPose(who, f, opt('noOverlap')), FACING[who]);
+}
+
+// ---------------------------------------------------------------
+// Effekte
+// ---------------------------------------------------------------
+const FX = [
+  { f:[3,6],   type:'cloud', x:440, y:369, r:16, n:5 },                       // Schritt rein: Staub am Fuß
+  { f:[6,6],   type:'lines', x:486, y:250, ang:0, len:26, n:3 },              // Jab 1: kurzer Ruck an der Deckung
+  { f:[11,13], type:'sparks', x:494, y:244, ang:0, n:9 },                     // Jab 2: Funken an der Faust
+  { f:[17,17], type:'sweep', pts:[[452,300],[470,262],[530,262],[530,292]], rgb:'110,110,110', a:.55 },  // Leber: flacher Wisch auf Hüfthöhe
+  { f:[18,21], type:'ring',  x:534, y:280, rx:10, ry:26 },                    // Druckwelle am Körper
+  { f:[26,26], type:'sweep', pts:[[470,326],[484,300],[506,262],[490,312]], rgb:'110,110,110', a:.5 },   // Kinn: senkrechter Wisch
+  { f:[27,27], type:'burst', x:508, y:276, r:20 },                            // Blitz am Kinn
+  { f:[27,28], type:'lines', x:498, y:262, ang:-90, len:80, n:5 },            // Speed-Streifen nach oben
+  { f:[28,29], type:'glow',  x:520, y:236, r:24 },
+  { f:[36,36], type:'arc',   x:520, y:262, r:44 },                            // Kopf: gebogener Wisch
+  { f:[36,37], type:'glow',  x:548, y:226, r:18 },
+  { f:[36,44], type:'dust',  x:574, y:214, r:26 },                            // Rauch vom Kopf
+  { f:[52,52], type:'sweep', pts:[[492,300],[500,262],[574,262],[578,292]], rgb:'110,110,110', a:.45 },  // Tritt: großer Bein-Wisch
+  { f:[53,53], type:'burst', x:574, y:276, r:34 },                            // Treffer-Blitz
+  { f:[53,54], type:'lines', x:560, y:278, ang:-8, len:90, n:5 },
+  { f:[54,56], type:'glow',  x:590, y:270, r:30 },
+  { f:[53,60], type:'dust',  x:600, y:268, r:34 },                            // Staub aus dem Treffer
+  { f:[57,61], type:'cloud', x:548, y:369, r:16, n:5 },                       // Grau landet
+  { f:[58,64], type:'cloud', x:700, y:362, r:34, n:12 },                      // Aufprall: Staubwolke, legt sich
+];
+const SHAKE = { 6: 1.5, 11: 2, 18: 3, 27: 5, 28: 2, 36: 4, 53: 7, 54: 4, 55: 2, 58: 4, 59: 2 };   // Bildwackeln in px
+
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const opt = id => document.getElementById(id).checked;
+
+function drawFX(f, under = false) {      // under: Wische hinter den Figuren, alles andere davor
+  for (const e of FX) {
+    if (f < e.f[0] || f > e.f[1] || (e.type === 'sweep') !== under) continue;
+    const age = (f - e.f[0]) / Math.max(1, e.f[1] - e.f[0] + 1);
+    ctx.save();
+    if (e.type === 'glow') {
+      const r = e.r * (1 + age*0.6);
+      const g = ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,r);
+      g.addColorStop(0,`rgba(255,255,255,${.95-age*.4})`); g.addColorStop(.45,`rgba(255,255,255,${.55-age*.3})`); g.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(e.x,e.y,r,0,TAU); ctx.fill();
+    } else if (e.type === 'burst') {
+      const g = ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,e.r*1.6);
+      g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(.35,'rgba(255,255,255,.8)'); g.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(e.x,e.y,e.r*1.6,0,TAU); ctx.fill();
+      ctx.fillStyle = '#fff';
+      for (let i=0;i<11;i++) {
+        const a = i/11*TAU + 0.4, l = e.r*(0.7 + ((i*37)%10)/12);
+        ctx.beginPath();
+        ctx.moveTo(e.x + Math.cos(a-0.09)*8, e.y + Math.sin(a-0.09)*8);
+        ctx.lineTo(e.x + Math.cos(a)*l, e.y + Math.sin(a)*l);
+        ctx.lineTo(e.x + Math.cos(a+0.09)*8, e.y + Math.sin(a+0.09)*8);
+        ctx.fill();
+      }
+    } else if (e.type === 'dust') {
+      const life = 1 - age;
+      for (let i=0;i<9;i++) {
+        const a = i*2.4 + e.x*0.01, d = e.r*0.5*(0.4+age*1.2);
+        const x = e.x + Math.cos(a)*d, y = e.y + Math.sin(a)*d*0.6 - age*12, r = e.r*(0.35 + age*0.5);
+        const g = ctx.createRadialGradient(x,y,0,x,y,r);
+        g.addColorStop(0,`rgba(235,235,235,${0.35*life})`); g.addColorStop(1,'rgba(235,235,235,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.fill();
+      }
+    } else if (e.type === 'lines') {
+      const c = Math.cos(e.ang*Math.PI/180), s = Math.sin(e.ang*Math.PI/180);
+      ctx.lineCap = 'round';
+      for (let i=0;i<e.n;i++) {
+        const off = (i - (e.n-1)/2) * 7, l = e.len * (1 - Math.abs(i-(e.n-1)/2)*0.15);
+        const x0 = e.x - s*off, y0 = e.y + c*off;
+        ctx.strokeStyle = i % 2 ? 'rgba(255,255,255,.85)' : 'rgba(25,25,25,.75)';
+        ctx.lineWidth = i % 2 ? 2 : 1.6;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 - c*l, y0 - s*l); ctx.stroke();
+      }
+    } else if (e.type === 'sweep') {
+      // überstrichene Fläche eines großen Schlags als eine weiche, halbdurchsichtige Form
+      const g = ctx.createLinearGradient(e.pts[1][0], e.pts[1][1], e.pts[3][0], e.pts[3][1]);
+      g.addColorStop(0, `rgba(${e.rgb},${e.a*.35})`); g.addColorStop(.5, `rgba(${e.rgb},${e.a*.8})`); g.addColorStop(1, `rgba(${e.rgb},${e.a})`);
+      ctx.filter = 'blur(3px)'; ctx.fillStyle = g; ctx.beginPath();
+      e.pts.forEach((q, i) => i ? ctx.lineTo(...q) : ctx.moveTo(...q)); ctx.closePath(); ctx.fill();
+    } else if (e.type === 'sparks') {
+      ctx.strokeStyle = '#fff'; ctx.lineCap = 'round';
+      for (let i=0;i<e.n;i++) {
+        const a = (e.ang + (i/(e.n-1) - .5) * 150 + ((i*53)%17-8)) * Math.PI/180, d0 = 8 + age*34, l = 10*(1-age) + 3;
+        ctx.globalAlpha = 1 - age*.8; ctx.lineWidth = 2.2 - age;
+        ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a)*d0, e.y + Math.sin(a)*d0); ctx.lineTo(e.x + Math.cos(a)*(d0+l), e.y + Math.sin(a)*(d0+l)); ctx.stroke();
+      }
+    } else if (e.type === 'ring') {
+      const k = 1 + age*1.6;
+      for (const [w, al] of [[5, .55], [2, .9]]) {
+        ctx.strokeStyle = `rgba(255,255,255,${al*(1-age)})`; ctx.lineWidth = w;
+        ctx.beginPath(); ctx.ellipse(e.x, e.y, e.rx*k, e.ry*k, 0, 0, TAU); ctx.stroke();
+      }
+    } else if (e.type === 'cloud') {
+      const life = 1 - age;
+      for (let i=0;i<e.n;i++) {
+        const side = i % 2 ? 1 : -1, sp = ((i*29)%11)/11;
+        const x = e.x + side*(6 + sp*e.r*1.6)*(0.5+age), y = e.y - 4 - age*(10+sp*14) - ((i*17)%7);
+        const r = e.r*(0.45 + sp*.35 + age*.6);
+        const g = ctx.createRadialGradient(x,y,0,x,y,r);
+        g.addColorStop(0,`rgba(232,232,232,${0.5*life})`); g.addColorStop(1,'rgba(232,232,232,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.fill();
+      }
+    } else if (e.type === 'arc') {
+      ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineCap = 'round';
+      for (let i=0;i<3;i++) { ctx.lineWidth = 3 - i; ctx.beginPath(); ctx.arc(e.x, e.y, e.r - i*8, -2.6, -0.4); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+}
+
+// Motion-Blur wie im Original: EINE geschlossene Form – die Fläche, die der Arm seit dem letzten Bild
+// überstrichen hat. Am Arm dunkel, nach hinten durchsichtig auslaufend, weich gezeichnet.
+// Bei harten Schlägen zusätzlich dünne Speed-Streifen entlang der Faustbahn.
+const smA = document.createElement('canvas'), smB = document.createElement('canvas');
+smA.width = smB.width = 854; smA.height = smB.height = 480;
+function drawSmear(who, f, rgb, arms = ['vA', 'hA']) {
+  const a = poseAt(who, f - 1), b = poseAt(who, f);
+  const chains = [['vA', ['neck','e1','h1']], ['hA', ['neck','e2','h2']], ['vB', ['hip','k1','f1']], ['hB', ['hip','k2','f2']]].filter(([k]) => arms.includes(k)).map(([, c]) => c);   // nur die genannten Glieder wischen
+  const fast = chains.filter(c => Math.hypot(b[c[2]][0]-a[c[2]][0], b[c[2]][1]-a[c[2]][1]) > 36);
+  if (!fast.length) return;
+  const N = 20, P = [];
+  for (let i = 0; i <= N; i++) P.push(poseAt(who, f - 1 + i / N));
+  // 1) Deckkraft als Graustufe malen (lighten = Maximum, damit sich nichts aufaddiert)
+  const x = smA.getContext('2d');
+  x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, 854, 480);
+  x.globalCompositeOperation = 'lighten'; x.lineCap = 'round'; x.lineJoin = 'round'; x.lineWidth = STYLE.line;
+  for (let i = 0; i < N; i++) {
+    const v = Math.round(255 * Math.pow((i + 1) / N, 1.6) * 0.8);
+    x.fillStyle = x.strokeStyle = `rgb(${v},${v},${v})`;
+    for (const c of fast) {
+      for (let s = 0; s < 2; s++) {
+        const p0 = P[i], p1 = P[i+1], j = c[s], k = c[s+1];
+        x.beginPath(); x.moveTo(...p0[j]); x.lineTo(...p0[k]); x.lineTo(...p1[k]); x.lineTo(...p1[j]); x.closePath(); x.fill();
+      }
+      x.beginPath(); bend(x, P[i+1][c[0]], P[i+1][c[1]], P[i+1][c[2]]); x.stroke();
+    }
+  }
+  // 2) Graustufe -> Alpha in Figurfarbe
+  const img = x.getImageData(0, 0, 854, 480), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const al = d[i]; d[i] = rgb[0]; d[i+1] = rgb[1]; d[i+2] = rgb[2]; d[i+3] = al; }
+  smB.getContext('2d').putImageData(img, 0, 0);
+  ctx.save(); ctx.filter = 'blur(3.5px)'; ctx.drawImage(smB, 0, 0); ctx.restore();
+  // 3) Speed-Streifen bei harten Schlägen entlang der Faustbahn
+  ctx.save(); ctx.lineCap = 'round';
+  for (const c of fast) {
+    const h = c[2], dist = Math.hypot(b[h][0]-a[h][0], b[h][1]-a[h][1]);
+    if (dist < 70 || !(STREAKS[who] || []).includes(f)) continue;
+    for (const [off, col, w] of [[-9,'rgba(20,20,20,.55)',1.3], [-2,'rgba(255,255,255,.7)',1.6], [6,'rgba(20,20,20,.45)',1]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
+      for (let i = Math.floor(N * 0.7); i <= N; i++) {
+        const q = P[i][h], r = P[Math.max(0, i-1)][h], tx = q[0]-r[0], ty = q[1]-r[1], tl = Math.hypot(tx, ty) || 1;
+        const px = q[0] - ty/tl*off, py = q[1] + tx/tl*off;
+        i === Math.floor(N * 0.7) ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+// Glied in schneller Bewegung wird nicht gezeichnet, sondern NUR als Wisch:
+// breiter Fächer um die Armrichtung, am Körper dunkel, zur Hand hin durchsichtig (Bild 83: Rammarm holt aus)
+const LIMB_BLUR = { black: {}, grey: {} };
+// Blur nur dort, wo das Original auch einen hat (sonst bleiben die Arme scharf)
+const SMEAR_ON = { grey: { 5: ['vA'], 10: ['vA'], 11: ['vA'], 17: ['vA'], 26: ['hA'], 27: ['hA'], 35: ['vA'], 52: ['hB'] },   // Bild -> welche Glieder wischen
+                   black: { 28: ['vA', 'hA'], 37: ['vA', 'hA'], 54: ['vA', 'hA'], 55: ['vA', 'hA'] } };
+const STREAKS   = { black: [], grey: [] };   // Streifen hier als feste Linien (FX), die Faustbahn knickt   // Speed-Streifen nur bei echten Treffern          // dort bleiben die Arme im Original scharf
+function drawLimbBlur(who, f, rgb) {
+  const keys = (LIMB_BLUR[who] || {})[f]; if (!keys) return;
+  const R = rigPose(who, f, opt('noOverlap')), S = solvePose(R, FACING[who]);
+  const x = smA.getContext('2d');
+  x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, 854, 480);
+  x.globalCompositeOperation = 'lighten'; x.lineCap = 'round'; x.lineWidth = STYLE.line;
+  for (const k of keys) {
+    const [u, fo, st = 1] = R[k];
+    for (let j = -6; j <= 6; j++) {
+      const e = at(S.neck, u + j*4, RIG.upper*st*1.1), h = at(e, fo + j*5, RIG.fore*st*1.35);
+      const pts = [S.neck, e, h];
+      for (let sgm = 0; sgm < 2; sgm++) for (let q = 0; q < 8; q++) {
+        const t0 = q/8, t1 = (q+1)/8, A = pts[sgm], B = pts[sgm+1];
+        const prog = (sgm + t0) / 2, v = Math.round(230 * (1 - prog*0.9) * (1 - Math.abs(j)/8));
+        x.strokeStyle = `rgb(${v},${v},${v})`; x.beginPath();
+        x.moveTo(A[0]+(B[0]-A[0])*t0, A[1]+(B[1]-A[1])*t0); x.lineTo(A[0]+(B[0]-A[0])*t1, A[1]+(B[1]-A[1])*t1); x.stroke();
+      }
+    }
+  }
+  const img = x.getImageData(0, 0, 854, 480), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const al = d[i]; d[i] = rgb[0]; d[i+1] = rgb[1]; d[i+2] = rgb[2]; d[i+3] = al; }
+  smB.getContext('2d').putImageData(img, 0, 0);
+  ctx.save(); ctx.filter = 'blur(5px)'; ctx.drawImage(smB, 0, 0); ctx.restore();
+}
+// Figur zeichnen, optional ohne einzelne Glieder (die dann nur als Wisch da sind)
+function drawFigure(p, color, skip = []) {
+  const hide = { vA: 'e1', hA: 'e2' };
+  const q = Object.assign({}, p);
+  for (const k of skip) { q[hide[k]] = p.neck; q[k === 'vA' ? 'h1' : 'h2'] = p.neck; }
+  drawStick(ctx, q, color);
+}
+
+function drawShadow(p) {
+  ctx.save();
+  ctx.setTransform(1, 0, -0.28, 0.3, 0.28*GROUND, 0.7*GROUND);
+  ctx.filter = 'blur(2px)';
+  drawStick(ctx, p, '#3c3c3c', 0.28);
+  ctx.restore();
+}
+
+function render(f) {
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle = '#bebebe'; ctx.fillRect(0,0,854,480);
+  const v = ctx.createRadialGradient(427,260,100,427,260,560);
+  v.addColorStop(0,'rgba(255,255,255,.06)'); v.addColorStop(1,'rgba(0,0,0,.08)');
+  ctx.fillStyle = v; ctx.fillRect(0,0,854,480);
+
+  const g = poseAt('grey', f), b = poseAt('black', f);
+  drawShadow(g); drawShadow(b);
+  if (opt('onion')) for (const d of [-1, 1]) {
+    const ff = f + d; if (ff < FIRST - 1 || ff > LAST) continue;
+    const col = d < 0 ? '#c0392b' : '#2471a3';
+    drawStick(ctx, poseAt('grey', ff), col, 0.18); drawStick(ctx, poseAt('black', ff), col, 0.18);
+  }
+  const fx = !opt('fxOff') && !opt('keysOnly');
+  if (fx && f >= FIRST) for (const [w, c] of [['grey', [75,75,75]], ['black', [0,0,0]]]) {
+    if ((SMEAR_ON[w] || {})[f]) drawSmear(w, f, c, SMEAR_ON[w][f]);
+    drawLimbBlur(w, f, c);
+  }
+  if (fx) drawFX(f, true);
+  drawFigure(g, '#666', fx ? (LIMB_BLUR.grey[f] || []) : []);
+  drawFigure(b, '#000', fx ? (LIMB_BLUR.black[f] || []) : []);
+  if (fx) drawFX(f);
+  if (opt('rig')) { drawBones(ctx, g); drawBones(ctx, b); }
+  const sh = fx ? SHAKE[f] : 0;
+  if (sh) {
+    shk.getContext('2d').drawImage(cv, 0, 0);
+    const dx = (f % 2 ? 1 : -1) * sh, dy = (f % 3 - 1) * sh * .6;
+    ctx.setTransform(1,0,0,1,0,0); const k = 1 + 2.5*sh/427; ctx.drawImage(shk, dx - 427*(k-1), dy - 240*(k-1), 854*k, 480*k);   // leicht vergrößert, damit kein Rand sichtbar wird
+  }
+}
+const shk = document.createElement('canvas'); shk.width = 854; shk.height = 480;
+
+// ---------------------------------------------------------------
+// UI
+// ---------------------------------------------------------------
+let frame = FIRST, playing = false, acc = 0, last = 0;
+const slider = document.getElementById('slider'), info = document.getElementById('info');
+const isKey = f => KG[f] || KB[f];
+function show() {
+  render(frame);
+  slider.value = frame;
+  info.textContent = `Bild ${frame} · ${(frame/FPS).toFixed(2)} s` + (KG[frame] && KB[frame] ? ' · KEY' : isKey(frame) ? ' · Key (eine Figur)' : ' · Zwischenbild');
+  const bt = CH.find(c => frame >= c.f[0] && frame <= c.f[1]) || CH.filter(c => c.f[0] <= frame).pop();
+  document.getElementById('beat').textContent = bt ? bt.text + ':' : '';
+  document.getElementById('beatTxt').textContent = bt ? `Schwarz ${bt.black} · Grau ${bt.grey}` : '';
+}
+function tick(t) {
+  if (!playing) return;
+  acc += (t - last) * +document.getElementById('speed').value; last = t;
+  const step = 1000/FPS;
+  while (acc >= step) {
+    acc -= step; frame++;
+    if (frame > LAST) { if (opt('loop')) frame = FIRST; else { frame = LAST; playing = false; upd(); } }
+  }
+  show(); requestAnimationFrame(tick);
+}
+function upd() { document.getElementById('play').textContent = playing ? '❚❚ Pause' : '▶ Play'; }
+document.getElementById('play').onclick = () => { playing = !playing; upd(); if (playing) { last = performance.now(); acc = 0; requestAnimationFrame(tick); } };
+document.getElementById('prev').onclick = () => { frame = Math.max(FIRST, frame-1); show(); };
+document.getElementById('next').onclick = () => { frame = Math.min(LAST, frame+1); show(); };
+slider.oninput = () => { frame = +slider.value; show(); };
+document.querySelectorAll('input[type=checkbox]').forEach(c => c.onchange = show);
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') document.getElementById('next').click();
+  if (e.key === 'ArrowLeft') document.getElementById('prev').click();
+  if (e.key === ' ') { e.preventDefault(); document.getElementById('play').click(); }
+});
+const tb = document.getElementById('beats');
+for (const c of CH) tb.insertAdjacentHTML('beforeend', `<tr><td>${c.f[0]}${c.f[1]>c.f[0] ? '–'+c.f[1] : ''}</td><td>${c.text}</td><td>${c.black}</td><td>${c.grey}</td></tr>`);
+
+window.renderFrame = f => { frame = f; show(); };
+window.setSpacing = (who, f, t) => { SPACING[who][f] = t; };
+show();
+</script>
+</body>
+</html>

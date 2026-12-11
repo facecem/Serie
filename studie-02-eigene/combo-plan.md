@@ -42,4 +42,6 @@ Etwa 22 Posen (Keys und Breakdowns), dazu jedes Bild auf Einsern über Spacing u
 - Alle Treffer berühren ihr Ziel (Faust bzw. Fuß gegen Deckung, Rumpf, Kinn, Kopf, Brust).
 - Im Editor als Abschnitt „Combo 1–64 (Studie 02b)“, dort direkt korrigierbar.
 - Blocking fertig: `combo-blocking.mp4` (24 fps) und `combo-blocking-langsam.mp4` (6 fps). Beim Zusammenklappen und Taumeln zeigen die Knie von Schwarz jetzt nach vorn.
-- Nächster Schritt: alle 64 Bilder auf Einsern.
+- Alle 64 Bilder auf Einsern: `combo-einser.mp4` (24 fps) und `combo-einser-langsam.mp4` (6 fps). Seite: `studie-01-erste-schlaege/animation-combo.html`.
+- Spacing und Overlap je Treffer in `posen-combo.js` (SPACING, LAG_AT), Effekte je Treffer und Bildwackeln in `animation-combo.html`.
+- Nächster Schritt: Feinschliff nach Rückmeldung.
