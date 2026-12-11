@@ -6,7 +6,7 @@
 const E = require('./engine.js');
 const fs = require('fs');
 const LAST = 4320;
-const { strike, idle, step, dash, launch, getup, kipup, flyingKick, clash, mark, rr, ri, pick, rnd, K, guard, fx, shake, impact, punch } = E;
+const { powerUp, teleport, blast, beamClash, airCombo, strike, idle, step, dash, launch, getup, kipup, flyingKick, clash, mark, rr, ri, pick, rnd, K, guard, fx, shake, impact, punch } = E;
 const hitIs = (r) => r === 'hit';
 
 // kleine Helfer für das Drehbuch
@@ -107,6 +107,7 @@ combo('grey', [['jab', 'head', 'block', 1], ['jab', 'head', 'block', 1], ['body'
 combo('black', [['elbow', 'head', 'hit', 2], ['knee', 'body', 'hit', 2]]); idle(10);
 combo('grey', [['hook', 'head', 'parry', 1]]);
 combo('black', [['cross', 'head', 'hit', 2], ['hook', 'head', 'block', 2]]); idle(8);
+K('grey', 1, guard({ c: 4, j: -2 })); K('black', 1, guard({ c: 1, j: 2 }));   // Startpose: ab Bild 1 bewegt sich alles
 circle(36);
 combo('grey', [['sweep', 'legs', 'jump', 2]]);
 combo('black', [['round', 'head', 'block', 2]]); idle(8);
@@ -123,7 +124,11 @@ freePlay(1560, { bias: .35, hitP: .35, pwMax: 2 });
 
 // ===================== AKT 3: Grau dreht das Spiel (60–95 s) =====================
 mark('Akt 3 – Grau dreht das Spiel');
-closeIn('grey', 190);
+step('grey', -30, 9); breathe(8);
+powerUp('grey', 46);
+mark('Grau lädt auf');
+breathe(10);
+teleport('grey', E.W.black.x - 165); idle(3);
 combo('grey', [['jab', 'head', 'hit', 1], ['jab', 'head', 'hit', 1], ['cross', 'head', 'block', 2]]); idle(6);
 combo('black', [['round', 'head', 'duck', 2]]);
 combo('grey', [['upper', 'head', 'hit', 2], ['hook', 'head', 'hit', 2]]); idle(12);
@@ -138,7 +143,11 @@ combo('grey', [['knee', 'body', 'hit', 2], ['upper', 'head', 'hit', 2]]);
 finisher('grey', 'side', 'body', 200, 70);
 mark('Schwarz liegt');
 breathe(26);
-kipup('black', 12); breathe(10);
+kipup('black', 12); breathe(8);
+powerUp('black', 40);
+mark('Schwarz lädt auf');
+breathe(6);
+teleport('black', E.W.grey.x + 230); idle(3);
 dash('black', 120, 10);
 closeIn('black', 200);
 clash(16);
@@ -152,7 +161,17 @@ closeIn('grey', 230);
 flyingKick('grey', 'head', 'hit', 2); idle(14);
 combo('black', [['cross', 'head', 'slip', 1], ['hook', 'head', 'block', 2]]); idle(4);
 combo('grey', [['jab', 'head', 'hit', 1], ['backfist', 'head', 'hit', 2]]); idle(12);
-circle(30);
+step('black', -60, 9); breathe(8);
+blast('black', 'block');
+mark('Energiekugel');
+breathe(10);
+teleport('grey', E.W.black.x - 160); idle(2);
+combo('grey', [['jab', 'head', 'hit', 1], ['body', 'body', 'hit', 2]]); idle(2);
+airCombo('grey');
+mark('Luft-Kombo');
+breathe(30);
+kipup('black', 13); breathe(12);
+circle(24);
 step('black', -40, 8); breathe(10);
 flyingKick('black', 'body', 'hit', 2); idle(12);
 combo('black', [['jab', 'head', 'hit', 1], ['cross', 'head', 'hit', 2], ['hook', 'head', 'hit', 2], ['body', 'body', 'hit', 2]]); idle(6);
@@ -180,7 +199,16 @@ for (let i = 0; i < 6; i++) {
 idle(6);
 clash(22);
 mark('Clash 2');
-breathe(36);
+breathe(20);
+blast('grey', 'deflect'); breathe(8);
+blast('black', 'deflect'); breathe(10);
+step('grey', -60, 10, { keep: 1 }); step('black', -60, 10); breathe(6);
+beamClash(100, 'grey');
+mark('Strahlen-Duell');
+breathe(40);
+getup('black', 30); breathe(16);
+powerUp('black', 30); breathe(8);
+closeIn('black', 200);
 freePlay(3900, { bias: .5, hitP: .45, pwMax: 3, maxLen: 5 });
 closeIn('grey', 195);
 step('grey', 24, 10); step('black', 24, 10); breathe(18);

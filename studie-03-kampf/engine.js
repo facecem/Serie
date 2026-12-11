@@ -277,10 +277,15 @@ function strike(atk, type, where, result = 'hit', pw = 1, o = {}) {
   // Abstand: passt die Reichweite nicht, macht der Angreifer einen Schritt rein (Anker verschiebt sich)
   const reach = { jab: 135, cross: 132, hook: 120, upper: 115, body: 118, elbow: 100, front: 95, round: 104, side: 104, knee: 70, sweep: 92, backfist: 128 }[type];
   let tgL = toLocal(tgW, A);
-  if (tgL[0] > reach + 4) { const dx = tgL[0] - reach; A.x += dx * A.face; tgL = toLocal(tgW, A); }
+  let extra = 0;
+  if (tgL[0] > reach + 4) {
+    let dx = tgL[0] - reach; dx = Math.min(dx, Math.abs(A.x - Dd.x) - 150);   // nie am Gegner vorbei
+    if (dx > 0) { A.x += dx * A.face; extra = dx > 80 ? Math.round((dx - 80) / 28) : 0; }
+    tgL = toLocal(tgW, A);
+  }
   if (tgL[0] < reach - 22) { const dx = (reach - 14) - tgL[0]; A.x -= dx * A.face; tgL = toLocal(tgW, A); }   // zu nah: Angreifer nimmt Abstand
   const S = buildStrike(type, A, tgL, pw);
-  const w = o.w || S.w, s = o.s || S.s, c = t0 + w + s;          // c = Kontaktbild
+  const w = (o.w || S.w) + extra, s = o.s || S.s, c = t0 + w + s;          // c = Kontaktbild
   // Angreifer
   K(atk, t0 + w, S.wind, { ease: 'io', x: A.x });
   if (s > 1) { const mid = R.lerpPose(S.wind, S.hit, .55); K(atk, c - 1, Object.assign(mid, { vB: S.hit.vB, hB: S.hit.hB, vA: S.hit.vA, hA: S.hit.hA }), { ease: 'in' }); }
@@ -345,13 +350,13 @@ function fxHit(c, atk, dw, S, p, where, pw, type) {
 // Weggeschleudert: Bogen durch die Luft, Aufprall, Rutschen, liegen
 function launch(who, c, dist = 160, height = 70, o = {}) {
   cut(who, c); const F = W[who], x0 = F.x, dir = -F.face;   // vom Angreifer weg
-  const air = n => { const t = n / 3; return { hip: [0, 300 - height * Math.sin(Math.PI * t * .9)], torso: lerp(-110, -175, t), tLen: .9, head: lerp(-140, 175, t),
+  const air = n => { const t = n / 3; return { hip: [0, 300 - height * Math.sin(Math.PI * t * .9) + 34 * t * t], torso: lerp(-110, -175, t), tLen: .9, head: lerp(-140, 175, t),
     vA: [lerp(150, 190, t), lerp(-130, 200, t)], hA: [lerp(120, 200, t), lerp(-120, 190, t)],
     vB: { foot: [lerp(50, 90, t), lerp(360, 300 - height * .5, t)], knee: 'f', s: lerp(1, .85, t) }, hB: { foot: [lerp(-30, 70, t), lerp(365, 320 - height * .5, t)], knee: 'b', s: lerp(1, .8, t) } }; };
   const tf = o.tf || ri(9, 12);
   for (let i = 1; i <= 3; i++) K(who, c + Math.round(tf * i / 3), air(i), { ease: i === 1 ? 'out' : 'lin', x: x0 + dir * dist * (i / 3) * .85 });
   const hitG = c + tf + 1;
-  const imp = lying(); imp.hip[1] = 350; imp.vB = { foot: [62, 300], knee: 'f' }; imp.hB = { foot: [70, 322], knee: 'f' };
+  const imp = lying(); imp.hip[1] = 350; imp.vB = { foot: [58, 290], knee: 'f' }; imp.hB = { foot: [76, 298], knee: 'f' };
   K(who, hitG, imp, { ease: 'in', x: x0 + dir * dist * .92, lag: { head: 1.6, fore: 1.8 } });
   fx(hitG, 'cloud', { x: F.x, y: GROUND, r: 30, n: 12, dur: 14 });
   shake(hitG, 4, 4);
@@ -411,6 +416,12 @@ function flyingKick(atk, where = 'head', result = 'hit', pw = 3) {
   K(dw, c - 1, defAt, { ease: 'io' }); K(dw, c, defAt, { ease: 'lin' });
   fxHit(c, atk, dw, { limb: 'vB' }, tgW, where === 'head' ? 'head' : 'body', pw, 'fly');
   T = c + 1;
+  if (pw >= 3) { T = launch(dw, c, ri(150, 190), ri(50, 70)); return c; }
+  const rp = reactPose(where === 'head' ? 'head' : 'body', 3, Dd);
+  K(dw, c + 3, rp, { ease: 'out', x: Dd.x - Dd.face * 46, lag: { head: 1.6, torso: .7 } });
+  const rp2 = clone(rp); rp2.torso = lerp(rp.torso, -80, .5); rp2.head = lerp(rp.head, -70, .5);
+  K(dw, c + 12, rp2, { ease: 'out', x: Dd.x - Dd.face * 24 });
+  fx(c + 2, 'skid', { x: Dd.x + Dd.face * 30, y: GROUND, len: 34, dur: 10 });
   return c;
 }
 
@@ -437,6 +448,206 @@ function clash(n = 14) {
   T = c + n;
 }
 
+// ---------- Kräfte (Anime-Stickfight-Genre): Aura, Teleport mit Nachbild, Energiekugel, Strahlen-Duell, Luft-Kombo ----------
+function worldPts(who, P, x) { const F = W[who]; return R.solvePose(toWorld(P, x ?? F.x, F.face), F.face); }
+// Aufladen: geduckt, Fäuste geballt, dann aufrichten und Arme raus – Aura, Bodenrisse, Steine steigen auf
+function powerUp(who, n = 40) {
+  cut(who, T); const F = W[who];
+  const crouch = guard({ c: 14 }); Object.assign(crouch, { torso: -84, head: -40, vA: [rr(70, 80), rr(80, 100)], hA: [rr(95, 105), rr(80, 95)] });
+  crouch.vB.foot = [60, GROUND]; crouch.hB.foot = [-60, GROUND];
+  const strain = clone(crouch); strain.hip[1] += 4; strain.head = -30; strain.vA = [rr(60, 70), rr(100, 115)]; strain.hA = [rr(105, 115), rr(70, 85)];
+  const roar = guard({ c: 4 }); Object.assign(roar, { torso: -95, head: -110, vA: [rr(-30, -20), rr(-40, -25)], hA: [rr(-160, -150), rr(-150, -135)] });
+  roar.vB.foot = [62, GROUND]; roar.hB.foot = [-64, GROUND];
+  K(who, T + 8, crouch, { ease: 'io' });
+  for (let i = 1; i * 6 < n - 8; i++) K(who, T + 8 + i * 6, i % 2 ? strain : crouch, { ease: 'io' });
+  K(who, T + n, roar, { ease: 'out' });
+  K(who, T + n + 14, guard({ c: 6 }), { ease: 'io' });
+  fx(T + 6, 'aura', { who, dur: n + 22, grow: 1 });
+  fx(T + 10, 'rocks', { x: F.x, y: GROUND, n: 10, dur: n });
+  fx(T + n, 'crack', { x: F.x, y: GROUND, r: 70, dur: 120 });
+  fx(T + n, 'shock', { x: F.x, y: 250, r: 26, dur: 14 });
+  for (let f = T + 10; f < T + n; f += 2) SHAKE[f] = Math.max(SHAKE[f] || 0, 1 + (f - T) / n * 2);
+  shake(T + n, 6, 6); impact(T + n, 1); punch(T + n, .1, 12);
+  T += n + 14;
+}
+// Teleport: Nachbild bleibt stehen, die Figur ist im nächsten Bild woanders
+function teleport(who, toX, o = {}) {
+  cut(who, T); const F = W[who], x0 = F.x;
+  K(who, T, F.cur, { ease: 'lin' });
+  fx(T, 'ghost', { who, src: T, dur: 6 });
+  fx(T, 'zip', { x0: x0, x1: toX, y: 300, dur: 3 });
+  const P = o.pose || guard({ c: rr(4, 10), j: rr(-4, 4) });
+  K(who, T + 1, P, { ease: 'lin', x: toX });
+  fx(T + 1, 'ghost', { who, src: T + 1, dur: 2, fadeIn: 1 });
+  T += o.keep ? 0 : 2;
+}
+// Energiekugel: laden (Hände zusammen an der Hüfte), stoßen, Kugel fliegt; Ergebnis hit | block | deflect
+function blast(atk, result = 'hit', o = {}) {
+  const A = W[atk], dw = other(atk), Dd = W[dw];
+  cut(atk, T); cut(dw, T);
+  const charge = guard({ c: 10 }); Object.assign(charge, { hip: [-10, 316], torso: -92, head: -60, vA: [rr(130, 140), rr(30, 45)], hA: [rr(140, 150), rr(20, 35)] });
+  const n = o.n || ri(14, 18);
+  K(atk, T + 6, charge, { ease: 'io' });
+  const hc = worldPts(atk, charge);
+  fx(T + 6, 'orb', { path: [[hc.h1[0], hc.h1[1]], [hc.h1[0], hc.h1[1]]], r0: 3, r1: 12, dur: n - 6 });
+  const fire = guard({ c: 4 }); Object.assign(fire, { hip: [22, 306], torso: -70, head: -55 });
+  const tgW = targetPt(dw, 'body', guard());
+  fire.vA = armTo(fire, [100, tgW[1] - 10], 'down'); fire.hA = armTo(fire, [98, tgW[1] - 2], 'down');
+  const c0 = T + n;
+  K(atk, c0, fire, { ease: 'in' }); NOSMEAR[atk].add(c0);
+  K(atk, c0 + 8, fire, { ease: 'lin' });
+  K(atk, c0 + 16, guard({ c: 4 }), { ease: 'io' });
+  const hf = worldPts(atk, fire), start = [hf.h1[0] + A.face * 8, hf.h1[1]];
+  const fly = o.fly || ri(6, 8), hitF = c0 + fly;
+  shake(c0, 3, 3); fx(c0, 'burst', { x: start[0], y: start[1], r: 16, dur: 1 });
+  if (result === 'deflect') {
+    const up = [tgW[0] - A.face * 30, tgW[1] - 220];
+    fx(c0, 'orb', { path: [start, [tgW[0] - A.face * 26, tgW[1] - 6]], r0: 12, r1: 12, dur: fly, trail: 1 });
+    fx(hitF, 'orb', { path: [[tgW[0] - A.face * 26, tgW[1] - 6], up], r0: 12, r1: 10, dur: 8, trail: 1 });
+    const sw = guard(); Object.assign(sw, { hip: [-6, 306], torso: -88, vA: [rr(-60, -45), rr(-110, -95)] });
+    K(dw, hitF - 2, guard({ c: 6 }), { ease: 'io' }); K(dw, hitF, sw, { ease: 'out' }); K(dw, hitF + 10, guard(), { ease: 'io' });
+    fx(hitF, 'sparks', { x: tgW[0] - A.face * 26, y: tgW[1] - 6, ang: -90, n: 10, dur: 4 }); shake(hitF, 3, 3);
+    fx(hitF + 8, 'boom', { x: up[0], y: Math.max(40, up[1]), r: 40, dur: 14 });
+    T = c0 + 16; return hitF;
+  }
+  fx(c0, 'orb', { path: [start, [tgW[0], tgW[1]]], r0: 12, r1: 13, dur: fly, trail: 1 });
+  if (result !== 'hit') K(dw, c0, guard({ c: 8, j: -3 }), { ease: 'io' }); else K(dw, c0 + 2, guard({ c: 4, j: 4 }), { ease: 'io' });
+  fx(hitF, 'boom', { x: tgW[0], y: tgW[1], r: result === 'block' ? 34 : 44, dur: 16 });
+  shake(hitF, result === 'block' ? 5 : 8, 6); impact(hitF, result === 'block' ? 1 : 2); punch(hitF, .14, 12);
+  if (result === 'block') {
+    const bx = guard({ c: 10 }); Object.assign(bx, { torso: -90, head: -76, vA: [rr(20, 30), rr(-120, -110)], hA: [rr(40, 50), rr(-80, -70)] });
+    K(dw, hitF - 3, bx, { ease: 'out' }); K(dw, hitF, bx, { ease: 'lin' });
+    const slid = clone(bx); slid.torso = -100;
+    K(dw, hitF + 10, slid, { ease: 'out', x: Dd.x - Dd.face * 70 });
+    K(dw, hitF + 20, guard({ c: 6 }), { ease: 'io' });
+    fx(hitF + 1, 'skid', { x: Dd.x + Dd.face * 35, y: GROUND, len: 40, dur: 14 });
+    T = Math.max(c0 + 16, hitF + 20);
+  } else {
+    K(dw, hitF, guard(), { ease: 'lin' });
+    T = launch(dw, hitF, ri(160, 200), ri(60, 80));
+  }
+  return hitF;
+}
+// Strahlen-Duell: beide feuern, die Strahlen treffen sich, der Mittelpunkt wandert hin und her, dann gewinnt einer
+function beamClash(n = 96, winner = 'grey') {
+  cut('grey', T); cut('black', T);
+  const loser = other(winner), mid0 = (W.grey.x + W.black.x) / 2;
+  const hands = {};
+  for (const who of ['grey', 'black']) {
+    const F = W[who];
+    const ch = guard({ c: 10 }); Object.assign(ch, { hip: [-10, 316], torso: -92, head: -60, vA: [135, 40], hA: [145, 28] });
+    K(who, T + 10, ch, { ease: 'io' });
+    const fire = guard({ c: 12 }); Object.assign(fire, { hip: [18, 314], torso: -72, head: -56 }); fire.vB.foot = [70, GROUND]; fire.hB.foot = [-74, GROUND];
+    fire.vA = armTo(fire, toLocal([mid0, 262], F), 'down'); fire.hA = armTo(fire, toLocal([mid0, 270], F), 'down');
+    K(who, T + 18, fire, { ease: 'in' }); NOSMEAR[who].add(T + 18);
+    for (let f = T + 24; f < T + 18 + n; f += 6) { const q = clone(fire); q.hip[1] += rr(-2, 3); q.head += rr(-6, 6); K(who, f, q, { ease: 'io' }); }
+    K(who, T + 18 + n, fire, { ease: 'io' });
+    const p = worldPts(who, fire); hands[who] = [p.h1[0] + F.face * 8, p.h1[1]];
+    fx(T + 6, 'aura', { who, dur: n + 16, grow: 0 });
+  }
+  // Mittelpunkt: schwankt, zuletzt schiebt der Sieger durch
+  const path = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, sway = Math.sin(i * .21) * 22 + Math.sin(i * .07 + 1) * 30, push = t > .78 ? Math.pow((t - .78) / .22, 2) : 0;
+    const dirW = W[winner].face;
+    path.push([mid0 + sway * (1 - push) + dirW * push * (Math.abs(W[loser].x - mid0) - 30), 266 + Math.sin(i * .5) * 3]);
+  }
+  fx(T + 18, 'beams', { a: hands.grey, b: hands.black, path, dur: n });
+  for (let f = T + 18; f < T + 18 + n; f++) SHAKE[f] = Math.max(SHAKE[f] || 0, 1.5 + Math.sin((f - T) * .3));
+  impact(T + 18, 1);
+  const hitF = T + 18 + n;
+  fx(hitF, 'boom', { x: path[n][0], y: 270, r: 60, dur: 22 });
+  fx(hitF, 'crack', { x: W[loser].x, y: GROUND, r: 90, dur: 140 });
+  impact(hitF, 3); shake(hitF, 10, 10); punch(hitF, .2, 16);
+  K(loser, hitF, W[loser].cur, { ease: 'lin' });
+  const end = launch(loser, hitF, ri(200, 240), ri(80, 100), { tf: 14 });
+  K(winner, hitF + 18, guard({ c: 6 }), { ease: 'io' });
+  T = end;
+  return hitF;
+}
+// Luft-Kombo: Gegner fliegt hoch, Angreifer teleportiert hinterher, Tritt – Schlag – Hammerschlag von oben, Einschlag mit Krater
+function airCombo(atk) {
+  const A = W[atk], dw = other(atk), Dd = W[dw];
+  const r = strike(atk, 'upper', 'head', 'hit', 3, { hold: 2 });
+  cut(dw, r.c);
+  // Gegner in der Luft (lokal, Blick zum Angreifer): nach hinten gekippt, Arme weg, Beine angewinkelt
+  const air = (h, k) => ({ hip: [0, 300 - h], torso: -140 - k * 12 + rr(-4, 4), tLen: .9, head: -165 - k * 10, vA: [rr(-175, -160), rr(-150, -130)], hA: [rr(160, 175), rr(-175, -160)],
+    vB: { foot: [rr(48, 56), 300 - h + 52], knee: 'f', s: .9 }, hB: { foot: [rr(18, 26), 300 - h + 70], knee: 'f', s: .9 } });
+  const H = [130, 160, 175];
+  let f = r.c;
+  K(dw, f + 4, air(H[0] * .65, 0), { ease: 'out', x: Dd.x - Dd.face * 12 });
+  K(dw, f + 9, air(H[0], .5), { ease: 'out' });
+  f += 9;
+  const kinds = ['kick', 'punch', 'hammer'];
+  for (let i = 0; i < 3; i++) {
+    const h = H[i], kind = kinds[i], dP = air(h, i), dpts = worldPts(dw, dP);
+    const hipY = 300 - h;
+    // Ausholpose = Ankunftspose nach dem Teleport
+    let ax, pre, hitP;
+    const body = [lerp(dpts.neck[0], dpts.hip[0], .5), lerp(dpts.neck[1], dpts.hip[1], .5)];
+    if (kind === 'kick') {
+      ax = Dd.x - A.face * 112;
+      pre = { hip: [0, hipY + 6], torso: -105, tLen: .88, head: -70, vA: [rr(60, 75), rr(-110, -95)], hA: [rr(110, 125), rr(-70, -55)],
+        vB: { foot: [22, hipY + 40], knee: 'f', s: .62 }, hB: { foot: [-24, hipY + 70], knee: 'b', s: .85 } };
+      hitP = { hip: [-6, hipY + 4], torso: -122, tLen: .88, head: -78, vA: [rr(130, 145), rr(-60, -40)], hA: [rr(150, 165), rr(170, 185)],
+        vB: { foot: [0, 0], knee: 'f' }, hB: { foot: [-30, hipY + 72], knee: 'b', s: .85 } };
+    } else if (kind === 'punch') {
+      ax = Dd.x - A.face * 104;
+      pre = { hip: [0, hipY], torso: -84, tLen: .88, head: -66, vA: [rr(70, 80), rr(-100, -85)], hA: [rr(150, 165), rr(-40, -25)],
+        vB: { foot: [26, hipY + 52], knee: 'f', s: .7 }, hB: { foot: [-28, hipY + 64], knee: 'b', s: .75 } };
+      hitP = { hip: [14, hipY - 2], torso: -70, tLen: .9, head: -58, vA: [rr(100, 115), rr(-70, -55)], hA: [0, 0],
+        vB: { foot: [8, hipY + 66], knee: 'b', s: .8 }, hB: { foot: [52, hipY + 48], knee: 'f', s: .7 } };
+    } else {
+      ax = Dd.x - A.face * 50;
+      pre = { hip: [0, hipY - 92], torso: -100, tLen: .88, head: -60, vA: [rr(-120, -105), rr(-150, -135)], hA: [rr(-115, -100), rr(-140, -125)],
+        vB: { foot: [20, hipY - 50], knee: 'f', s: .62 }, hB: { foot: [-16, hipY - 44], knee: 'f', s: .6 } };
+      hitP = { hip: [-4, hipY - 78], torso: -66, tLen: .88, head: -30, vA: [0, 0], hA: [0, 0],
+        vB: { foot: [16, hipY - 34], knee: 'f', s: .62 }, hB: { foot: [-20, hipY - 30], knee: 'f', s: .6 } };
+    }
+    T = f;
+    teleport(atk, ax, { pose: pre, keep: 1 });
+    const tg = kind === 'hammer' ? [body[0] - A.face * 4, lerp(dpts.neck[1], dpts.hip[1], .25)] : [body[0] - A.face * 8, body[1]];
+    const tgL = toLocal(tg, A);
+    if (kind === 'kick') hitP.vB.foot = legTo(hitP, tgL, 90);
+    if (kind === 'punch') hitP.hA = armTo(hitP, tgL, 'down');
+    if (kind === 'hammer') { hitP.vA = armTo(hitP, tgL, 'up'); hitP.hA = armTo(hitP, [tgL[0] - 4, tgL[1] - 3], 'up'); }
+    const c = f + (kind === 'hammer' ? 5 : 4);
+    K(atk, f + 2, pre, { ease: 'out', x: ax });
+    K(atk, c, hitP, { ease: 'in' }); NOSMEAR[atk].add(c);
+    K(atk, c + 2, hitP, { ease: 'lin' });
+    K(dw, c - 1, dP, { ease: 'out' }); K(dw, c, dP, { ease: 'lin' });
+    fxHit(c, atk, dw, {}, tg, kind === 'kick' ? 'body' : 'head', i === 2 ? 3 : 2, 'air');
+    if (i < 2) {
+      const nx = air(H[i + 1] * .97, i + .6);
+      K(dw, c + 5, nx, { ease: 'out', x: Dd.x - Dd.face * 14 });
+      f = c + 5;
+    } else f = c;
+  }
+  // Schmettern: Gegner rast nach unten in den Boden
+  const fall = air(70, 3); fall.torso = -200; fall.head = -190;
+  K(dw, f + 2, fall, { ease: 'in', x: Dd.x - Dd.face * 10 });
+  const slamF = f + 4;
+  const imp = lying(); imp.hip[1] = 352; imp.vB = { foot: [58, 290], knee: 'f' }; imp.hB = { foot: [76, 298], knee: 'f' };
+  K(dw, slamF, imp, { ease: 'in' });
+  K(dw, slamF + 8, lying(), { ease: 'out' });
+  Dd.down = true;
+  fx(f + 1, 'lines', { x: Dd.x, y: 200, ang: 90, len: 70, n: 5, dur: 3 });
+  fx(slamF, 'crack', { x: Dd.x, y: GROUND, r: 100, dur: 160 });
+  fx(slamF, 'rocks', { x: Dd.x, y: GROUND, n: 14, dur: 22, burst: 1 });
+  fx(slamF, 'cloud', { x: Dd.x, y: GROUND, r: 40, n: 14, dur: 20 });
+  fx(slamF, 'shock', { x: Dd.x, y: 360, r: 20, dur: 12 });
+  impact(slamF, 2); shake(slamF, 11, 10); punch(slamF, .2, 14);
+  // Angreifer schwebt kurz nach und landet
+  const after = jumpPose(150, { torso: -90 }); after.vA = [60, -100]; after.hA = [100, -80];
+  K(atk, f + 6, after, { ease: 'out', x: A.x - A.face * 20 });
+  const landF = f + 15;
+  K(atk, landF, guard({ c: 16 }), { ease: 'in', x: A.x - A.face * 30 });
+  fx(landF, 'cloud', { x: A.x, y: GROUND, r: 18, n: 6, dur: 8 });
+  shake(landF, 2, 2);
+  T = landF + 2;
+  return slamF;
+}
+
 // ---------- Einser backen ----------
 const EASE = {
   lin: t => t,
@@ -460,9 +671,25 @@ function bake(last) {
       const q = at(1), h = at(L.head), u = at(L.upper), fo = at(L.fore), to = at(L.torso), hp = at(L.hip), lg = at(L.legs);
       arr.push(clean({ hip: hp.hip, torso: to.torso, tLen: q.tLen, head: h.head, vA: [u.vA[0], fo.vA[1], q.vA[2]], hA: [u.hA[0], fo.hA[1], q.hA[2]], vB: lg.vB, hB: lg.hB }));
     }
-    out[who] = arr;
+    out[who] = arr.map(P => groundFix(P, W[who].face));
   }
   return out;
+}
+// Nichts unter den Boden: Knie -> Bein minimal kürzer (weniger Knick), Ellbogen/Hand -> Winkel flacher
+const FLOOR = GROUND + 2;
+function groundFix(P, face) {
+  for (const k of ['vB', 'hB']) {
+    let n = 0; while (n++ < 12) { const q = R.solvePose(P, face), kn = q[k === 'vB' ? 'k1' : 'k2']; if (kn[1] <= FLOOR) break; P[k].s = Math.round(((P[k].s || 1) - .03) * 100) / 100; }
+  }
+  for (const [k, e, h] of [['vA', 'e1', 'h1'], ['hA', 'e2', 'h2']]) {
+    const q = R.solvePose(P, face), sc = P[k][2] || 1;
+    if (q[e][1] > FLOOR) { const l = 34 * sc, a = Math.asin(clamp((FLOOR - q.neck[1]) / l, -1, 1)) / D, c = Math.cos(P[k][0] * D) >= 0;
+      P[k][0] = Math.round((c ? a : 180 - a) * 10) / 10; }
+    const q2 = R.solvePose(P, face);
+    if (q2[h][1] > FLOOR) { const l = 27 * sc, a = Math.asin(clamp((FLOOR - q2[e][1]) / l, -1, 1)) / D, c = Math.cos(P[k][1] * D) >= 0;
+      P[k][1] = Math.round((c ? a : 180 - a) * 10) / 10; }
+  }
+  return P;
 }
 function clean(P) {
   const r = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
@@ -471,5 +698,5 @@ function clean(P) {
   return { hip: [r(P.hip[0]), r(P.hip[1])], torso: r(P.torso), tLen: r2(P.tLen || .85), head: r(P.head), vA: arm(P.vA), hA: arm(P.hA), vB: leg(P.vB), hB: leg(P.hB) };
 }
 
-module.exports = { cut, W, get T() { return T; }, set T(v) { T = v; }, K, guard, idle, step, dash, strike, launch, getup, kipup, flyingKick, clash, jumpPose, lying,
+module.exports = { powerUp, teleport, blast, beamClash, airCombo, cut, W, get T() { return T; }, set T(v) { T = v; }, K, guard, idle, step, dash, strike, launch, getup, kipup, flyingKick, clash, jumpPose, lying,
   reactPose, fx, shake, punch, impact, mark, bake, rr, ri, pick, rnd, gap, other, FX, SHAKE, IMPACT, PUNCH, NOSMEAR, MARKS, toLocal, targetPt, armTo, legTo, clone, GROUND };
