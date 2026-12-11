@@ -65,3 +65,4 @@ Keys: 1, 5, 9, 12, 14, 24. Breakdowns: 10, 17, 20. Alles andere sind Zwischenbil
 ## Stand
 - Key-Blatt: `keyblatt.png`. Die Posen stehen in `studie-01-erste-schlaege/posen-schlag.js`, neben dem Editor, damit er sie laden kann. Im Editor heißt der Abschnitt „Schlag 1–24 (Studie 02)“.
 - In der Bildleiste stehen Keys mit „K“ und Breakdowns mit „B“. Zwischenbilder sind blass und zeigen bis zum Ausarbeiten die vorige Pose (Blocking).
+- Einser: Alle 24 Bilder sind ausgearbeitet. Keys und Breakdowns sind von Hand gesetzt. Die Zwischenbilder entstehen aus `SPACING` und Overlap-Kurven (`LAG`, `LAG_AT`) in `posen-schlag.js`. Abspielen in `studie-01-erste-schlaege/animation-schlag.html`, Videos `schlag-einser.mp4` und `schlag-einser-langsam.mp4`.
