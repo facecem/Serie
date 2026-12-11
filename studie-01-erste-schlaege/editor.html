@@ -22,6 +22,7 @@ canvas{width:100%;height:auto;display:block;border-radius:6px;background:#bebebe
 .strip button{flex:1 0 34px;padding:6px 0;position:relative}
 .strip button.on{background:var(--acc);color:#000;border-color:var(--acc)}
 .strip button.mk{box-shadow:inset 0 0 0 2px #ff3b30}
+.strip button.zw{opacity:.4}
 #modeBar button.on{background:#ff3b30;border-color:#ff3b30;color:#fff}
 #modeBar #mPose.on{background:var(--acc);border-color:var(--acc);color:#000}
 #note{flex:1;min-width:180px;background:var(--pn);color:var(--ink);border:1px solid var(--ln);border-radius:5px;padding:7px 10px;font:inherit}
@@ -108,6 +109,7 @@ textarea{width:100%;height:150px;background:#111317;color:var(--ink);border:1px 
 <script src="rig.js"></script>
 <script src="posen-80-98.js"></script>
 <script src="posen-99-117.js"></script>
+<script src="posen-schlag.js"></script>
 <script>
 {
 const FPS = 23.976;
@@ -372,7 +374,10 @@ $('copyMarks').onclick = () => {
 // ---------- Navigation ----------
 function strip() {
   const s = $('strip');
-  if (!s.children.length) for (let fr = FIRST; fr <= LAST; fr++) { const b = document.createElement('button'); b.textContent = fr; b.onclick = () => go(fr); s.appendChild(b); }
+  const KF = SECTIONS[SEC].KEYFRAMES;
+  if (!s.children.length) for (let fr = FIRST; fr <= LAST; fr++) { const b = document.createElement('button');
+    b.textContent = fr + (KF && KF[fr] ? ' ' + KF[fr] : ''); if (KF && !KF[fr]) b.classList.add('zw');
+    b.title = KF ? (KF[fr] === 'K' ? 'Key' : KF[fr] === 'B' ? 'Breakdown' : 'Zwischenbild (noch nicht ausgearbeitet)') : ''; b.onclick = () => go(fr); s.appendChild(b); }
   [...s.children].forEach((b, i) => { const fr = FIRST + i; b.classList.toggle('on', fr === f); b.classList.toggle('ed', edited('grey', fr) || edited('black', fr)); b.classList.toggle('mk', hasMark(fr)); });
 }
 function go(fr) { f = clamp(fr, FIRST, LAST); strip(); panel(); seek(); draw(); $('note').value = (M[f] && M[f].note) || ''; }
@@ -398,10 +403,10 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { if (e.key.toLowerCase() === 'o') togglePeek(false); });
 
 const secSel = $('sec');
-secSel.innerHTML = SECS.map(id => `<option value="${id}">Bild ${id.replace('-', '–')}</option>`).join('');
+secSel.innerHTML = SECS.map(id => `<option value="${id}">${SECTIONS[id].label || 'Bild ' + id.replace('-', '–')}</option>`).join('');
 secSel.onchange = () => { loadSection(secSel.value); strip(); panel(); updOut(); go(FIRST); };
 const fromHash = (location.hash.match(/^#bild-(\d+-\d+)$/) || [])[1];
-loadSection(SECS.includes(fromHash) ? fromHash : SECS[SECS.length - 1]);
+loadSection(SECS.includes(fromHash) ? fromHash : (SECS.find(id => id === 'schlag') || SECS[SECS.length - 1]));
 strip(); panel(); updOut(); setMode('mark'); go(FIRST);
 }
 </script>

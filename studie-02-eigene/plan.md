@@ -61,3 +61,7 @@ Keys: 1, 5, 9, 12, 14, 24. Breakdowns: 10, 17, 20. Alles andere sind Zwischenbil
 - **Posen-Lesbarkeit.** Bekannte Schwäche: Arme gehen bei mir „nach oben“. Regel: Unterarme hängen, die Deckung sitzt am Kinn, nicht über dem Kopf. Deine Markierungen fangen das ab.
 - **Interpolation wirkt steif.** Gegenmittel: Bögen, ungleichmäßiges Spacing, Overlap und Breakdowns, die die Hüfte zuerst bewegen.
 - **Editor-Umbau.** Timing-Leiste und Override pro Bild sind neue Arbeit, etwa ein Schritt für sich.
+
+## Stand
+- Key-Blatt: `keyblatt.png`. Die Posen stehen in `studie-01-erste-schlaege/posen-schlag.js`, neben dem Editor, damit er sie laden kann. Im Editor heißt der Abschnitt „Schlag 1–24 (Studie 02)“.
+- In der Bildleiste stehen Keys mit „K“ und Breakdowns mit „B“. Zwischenbilder sind blass und zeigen bis zum Ausarbeiten die vorige Pose (Blocking).
