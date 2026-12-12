@@ -33,6 +33,11 @@ Das ist mein Handbuch, damit ich jede neue Kampfszene nach denselben Regeln baue
 | **Pose-to-Pose** | Erst Extreme (Keys), dann Breakdowns, dann Zwischenbilder. Nie von Bild 1 bis Bild N durcharbeiten. |
 | **Gewicht** | Füße stehen, solange kein Schritt kommt (keine rutschenden Füße). Der Schwerpunkt liegt über der Standfläche, außer die Figur fällt. |
 | **Moving Hold** | In Ruhephasen nie komplett einfrieren: leichtes Wippen, Atmen, Gewicht verlagern, gegenphasig zum Gegner. |
+| **Nichts startet gleichzeitig** | Der häufigste Anfängerfehler: alle Körperteile starten und kommen im selben Bild an. Beim Schlag führen Kopf und Rumpf, der gebeugte Arm schleift hinterher und schnappt erst kurz vor dem Treffer nach vorn. |
+| **Schnell rein, langsam raus** | Ein Schlag braucht kein langsames Anlaufen am Ende, er knallt rein. Das Gewicht zeige ich im Nachlauf: starke Pose nach dem Treffer halten, dann langsam zurück. |
+| **Bögen gezielt brechen** | Nur saubere Bögen wirken schwebend. Der Kopf schnappt nach einem Schlag *nach*, wenn der Körper schon steht. |
+| **Silhouette ist das Hauptwerkzeug** | Bei schnellen Figuren liest man fast nur die Silhouette. Angriff und Block müssen sich als Umriss klar unterscheiden. |
+| **Glieder brechen** | Für mehr Wucht darf ein Glied in 1–2 Bildern unmöglich gestreckt oder verdreht sein. Bei voller Geschwindigkeit sieht man das nicht, man spürt nur die Kraft. |
 
 ---
 
@@ -44,9 +49,11 @@ Jeder Angriff hat diese Phasen:
 2. **Ausholen:** Gewicht nach hinten, Schulter und Hüfte drehen zurück. Langsam raus, langsam rein.
 3. **Breakdown:** Die Hüfte dreht schon nach vorn, der Arm ist noch hinten. **Die Hüfte führt.**
 4. **Wischbild (Smear):** 1 Bild, in dem das Glied weit fliegt, mit Wisch.
-5. **Treffer (Kontakt):** Glied voll gestreckt, leicht überdehnt, Körper in einer Linie, Gewicht vorn. **Im Trefferbild kein Wisch.**
-6. **Hitstop / Nachdruck:** Leicht 2–4 Bilder, schwer 6–10 Bilder Halt oder sehr kleine Bewegung. Dazu Blitz, Impact-Frame und Bildwackeln.
+5. **Treffer (Kontakt):** Glied voll gestreckt, leicht überdehnt, Körper in einer Linie, Gewicht vorn. **Im Trefferbild kein Wisch.** Gut wirkt auch 1 Bild *über* das Ziel hinaus (Overshoot) und dann zurück.
+6. **Hitstop / Nachdruck:** Halt oder sehr kleine Bewegung. Die Zahlen aus Spiele-Ratgebern gelten für 60 fps. Umgerechnet auf 24 fps: leicht **1–2 Bilder**, schwer **3–4**, Finisher **5–7**. Nicht jeder Treffer bekommt denselben Hitstop, sonst gibt es keine Steigerung. Dazu Blitz, Impact-Frame und Bildwackeln.
 7. **Rückzug:** Zurück in die Deckung, Gewicht pendelt aus.
+
+**Muster aus dem Anime:** Nur 1–2 Bilder Ausholen bzw. Arm nach vorn, dann **viele** Bilder Reaktion. Die Kraft zeigt sich am Getroffenen und an der Umgebung, nicht am Schlag selbst. Bei *Ninja Scroll* (auf Zweiern) bröckelt schon im Bild nach dem Wischbild die Säule hinter dem Getroffenen.
 
 **Faustregel bei 24 fps:** Jab etwa 6–8 Bilder gesamt (Treffer nach 2–3). Gerade oder Haken 10–14 Bilder. Drehtritt oder Finisher 16–24 Bilder.
 
@@ -61,6 +68,8 @@ Jeder Angriff hat diese Phasen:
 | Kinn von unten | Wird auf die Zehen gehoben, Rücken biegt sich, Arme fliegen auseinander. |
 | Wucht 3 / Finisher | Fliegt in einem Bogen, Glieder hängen nach, Aufprall, Rutschen, Staubwolke, liegen bleiben. |
 | Treffer auf die Deckung | Unterarme werden ins Gesicht gedrückt, kurzer Ruck, kein großer Effekt. |
+
+**Reaktionen beginnen sofort** in einer getroffenen Pose, ohne weiches Überblenden aus der vorigen Pose. Schnell in die Richtung des Schlags, dann langsam auslaufen (Benommenheit). Die Richtung der Reaktion folgt der Richtung des Schlags.
 
 **Steigerung:** Mit jedem Treffer wird der Getroffene langsamer, tiefer und seine Reaktionen größer. Keine zwei Reaktionen gleich.
 
@@ -83,17 +92,30 @@ Jeder Angriff hat diese Phasen:
 
 | Effekt | Regel |
 |---|---|
-| **Wisch (Smear)** | Nur im Beschleunigungsbild, **nie im Trefferbild, nie am Boden**. Entlang des Bogens, Speed-Streifen über und unter dem Glied, nicht darauf. |
-| **Impact-Frame** | 1–2 Bilder Negativ oder Weiß bzw. Schwarz beim schweren Treffer. Auf eigener Ebene, damit Silhouetten lesbar bleiben. |
+| **Wisch (Smear)** | Nur im Beschleunigungsbild, **nie im Trefferbild, nie am Boden**. Entlang des Bogens, Speed-Streifen über und unter dem Glied, nicht darauf. Ein guter Wisch zeigt Startpose, Bewegung und Endpose zugleich. Ein Wisch pro Schlag, einen zweiten nur bei aufgeladenen Angriffen. |
+| **Impact-Frame** | 1–2 Bilder Negativ oder Weiß bzw. Schwarz beim schweren Treffer. Auf eigener Ebene, damit Silhouetten lesbar bleiben. Länger als 2 Bilder wirkt es wie ein Zustand, nicht wie ein Treffer. Bildfüllende Effekte nur beim Finisher. |
 | **Blitz / Stern / Ring** | Am Trefferpunkt. Je nach Treffer wechseln, nicht immer derselbe. |
-| **Bildwackeln** | Kurz, ca. 2–4 Bilder, gerichtet (in Schlagrichtung), Stärke nach Wucht. Nicht bei jedem Treffer. |
+| **Bildwackeln** | Ersetzt keine Animation. Bei Schlägen kurz und schnell: 2–3 Bilder bei 24 fps. Bei Explosionen eine langsame Welle mit kurzem Nachzittern: 4–7 Bilder. Stärke nach Wucht, nicht bei jedem Treffer. Senkrechtes Wackeln macht weniger schwindlig als waagerechtes. |
 | **Kamera-Zoom** | Kurzer Puls rein beim schweren Treffer, dann zurück. Sonst halbtotal mit beiden Figuren im Bild. |
-| **Staub** | Bei Schritt, Landung, Aufprall, Rutschen. Legt sich langsam. |
+| **Staub / Brocken** | Bei Schritt, Landung, Aufprall, Rutschen. Legt sich langsam. Bei leichten Treffern 3–8 kleine Partikel, große Wolken nur für die schweren. |
 | **Druckwelle** | Bei Körpertreffern statt Blitz. |
 | **Genre-Kräfte** | Aura folgt der Pose in jedem Bild. Teleport mit Nachbild aus der echten vorigen Pose. Energiekugel fliegt zur echten Körperstelle. Clash mit Funken und Ring. |
 | **Farben** | Bei Graustufen-Stil: Grau hat helle Energie, Schwarz dunkle mit hellem Rand. |
 
-Sound (falls je): Der „Pop“ liegt exakt auf dem Trefferbild. 2 Bilder Versatz fallen schon auf.
+**Effekte sind Abzieh-Arbeit.** Um den Treffer herum Ruhe lassen, dann reden ein Wisch, ein Blitz und ein Ton. Wird es unübersichtlich, nehme ich Effekte weg, statt neue dazuzunehmen. Keine Partikel in jedem Bild einer Kombo, sonst geht der Rhythmus verloren.
+
+Sound (falls je): Der „Pop“ liegt exakt auf dem Trefferbild. 2 Bilder Versatz fallen schon auf. Erster Kontakt, Beginn des Hitstops, hellstes Blitzbild und Ton dürfen höchstens 1 Bild auseinander liegen.
+
+---
+
+## 5b. Kamera
+
+- **Grundeinstellung:** Seitenansicht, halbtotal, beide Figuren ganz im Bild.
+- **Bildgrößen wechseln**, aber immer wieder eine **Totale** zeigen, damit der Zuschauer weiß, wo beide stehen. Nur nahe Einstellungen werden eintönig und verwirren.
+- **Haken** wirken im **Profil** am glaubwürdigsten. **Fronttritte** wirken von vorn oder über die Schulter.
+- **Untersicht / Obersicht** zeigen Machtwechsel: Wer gerade gewinnt, wird von unten gezeigt. Eine **schiefe Kamera** (Dutch Angle) zeigt Chaos oder Taumeln.
+- **Ruhige, fließende Kamerafahrten** zeigen die Choreografie. Handkamera-Wackeln nur als Absicht, nicht als Ersatz für gute Choreografie.
+- **Kamera beim Treffer:** 1 Bild Kontakt, kurze Pause, dann abrupt raus oder rein. Danach langsamer zurück in die Grundeinstellung.
 
 ---
 
@@ -137,6 +159,8 @@ Darauf achte ich besonders, bevor ich etwas zeige:
 ## 8. Checkliste vor dem Zeigen
 
 - [ ] Liest man jeden Treffer bei voller Geschwindigkeit? Auch bei ×1,25?
+- [ ] Erkennt man bei jedem Treffer in unter einer Sekunde, wer getroffen hat und wie hart (leicht, mittel, Finisher)?
+- [ ] Liegen Kontakt, Hitstop und Blitz auf demselben Bild?
 - [ ] Gibt es vor jedem Schlag ein Ausholen und danach eine Reaktion?
 - [ ] Ungleichmäßiges Spacing, Bögen, Overlap vorhanden?
 - [ ] Im Trefferbild kein Wisch? Treffer berührt das Ziel?
@@ -173,6 +197,8 @@ Ich arbeite auf meinem Entwicklungs-Branch, committe nach jedem Schritt und push
 - StudioBinder, Kampfszene im Storyboard: https://www.studiobinder.com/blog/how-to-storyboard-a-fight-scene/
 - Gnomon, komplexe Kampfsequenz: https://thegnomonworkshop.com/workshops/animating-a-complex-fight-action-sequence-in-maya
 - Stick-Nodes-Community: https://sticknodes.com/tutorials/
+- Art 379, Anticipation & Impacts: https://sites.google.com/view/art379/lessons/anticipation-impacts
+- Jonathan Cooper, *Game Anim*, Kapitel 3 (über Game Developer, 12 Prinzipien)
 - Aus Studie 02 übernommen: Pixelblog 53 (Schläge und Tritte), David Rosen, GDC 2014 (Overgrowth), Skullgirls-Vortrag (GDC 2014).
 
-Hinweis: Die meisten Seiten konnte ich aus dieser Umgebung nicht öffnen. Die Zahlen stammen aus Suchzusammenfassungen und sind Faustregeln, keine festen Normen. Ich teste sie an der Animation.
+Hinweis: Gelesen habe ich die Seiten von gamineai, 80.lv (Skullgirls-Vortrag), Art 379, Game Developer (zwei Artikel) und StudioBinder. Animation Mentor blockt automatische Abrufe, die Bloop-Seite ist nur Werbung für einen Kurs. Alle Zahlen sind Faustregeln, keine festen Normen. Ich teste sie an der Animation.
