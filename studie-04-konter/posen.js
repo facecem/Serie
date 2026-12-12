@@ -78,13 +78,13 @@ Bm[39] = guard(372, 312, { torso: -60, tLen: .9, head: -44, vA: [100, -80], hA: 
 
 // --- 45–60: Grau kontert mit dem Haken zum Körper ---------------------------
 G[45] = guard(358, 336, { torso: -60, head: -36, vA: [100, 20], hA: [60, -60], vB: L(420, 360, 'f'), hB: L(276, GROUND, 'b') }); // Schritt rein, Hüfte dreht, Arm noch tief
-Bm[45] = guard(372, 312, { torso: -66, tLen: .9, head: -50, vA: [100, -70], hA: [40, 70, 1.05], vB: L(404, GROUND, 'f'), hB: L(302, GROUND, 'b') }); // will sich fangen
+Bm[45] = guard(372, 312, { torso: -66, tLen: .9, head: -50, vA: [100, -70], hA: [40, 70, 1.05], vB: L(404, GROUND, 'f'), hB: L(302, GROUND, 'f') }); // will sich fangen
 G[48] = guard(378, 328, { torso: -58, tLen: .85, head: -20, hA: [60, -62], vB: L(430, GROUND, 'f'), hB: L(296, GROUND, 'b') });
-Bm[48] = guard(372, 312, { torso: -76, tLen: .9, head: -62, vA: [-130, -80], hA: [60, 80], vB: L(404, GROUND, 'f'), hB: L(302, GROUND, 'b') }); // Arm reißt zum Ausbalancieren hoch
+Bm[48] = guard(372, 312, { torso: -76, tLen: .9, head: -62, vA: [-130, -80], hA: [60, 80], vB: L(404, GROUND, 'f'), hB: L(302, GROUND, 'f') }); // Arm reißt zum Ausbalancieren hoch
 { const g = ptsG(G[48]), b = ptsB(Bm[48]); const T = lerp(b.hip, b.neck, 0.4);          // Leber: unterer Rumpf von Schwarz
   G[48].vA = armIK(g.neck, [T[0] - 14, T[1]], 'down', 1.2); }
-G[52] = guard(378, 330, { torso: -70, tLen: .86, head: -70, vA: [55, 12, 1.05], hA: [60, -62], vB: L(430, GROUND, 'f'), hB: L(296, GROUND, 'b') }); // drückt nach, Arm bleibt tief
-Bm[52] = guard(330, 322, { torso: -50, tLen: .86, head: 20, vA: [110, 60], hA: [80, 120], vB: L(386, GROUND, 'f'), hB: L(276, GROUND, 'f') }); // klappt ein, Kopf vor, Knie vor
+G[56] = guard(378, 330, { torso: -70, tLen: .86, head: -70, vA: [55, 12, 1.05], hA: [60, -62], vB: L(430, GROUND, 'f'), hB: L(296, GROUND, 'b') }); // drückt nach, Arm bleibt tief
+Bm[56] = guard(330, 322, { torso: -50, tLen: .86, head: 20, vA: [110, 60], hA: [80, 120], vB: L(386, GROUND, 'f'), hB: L(276, GROUND, 'f') }); // klappt ein, Kopf vor, Knie vor
 
 // --- 61–72: Pause ------------------------------------------------------------
 G[62] = guard(386, 336, { torso: -70, head: -50, vA: [40, -80], hA: [130, 60], vB: L(436, GROUND, 'f'), hB: L(304, GROUND, 'b') }); // lädt, hintere Hand tief
@@ -97,26 +97,26 @@ G[74] = guard(446, 320, { torso: -76, tLen: .9, head: -118, vA: [60, -90], vB: L
 Bm[74] = guard(316, 314, { torso: -68, tLen: .88, head: -50, vA: [80, 10], hA: [100, 30], vB: L(370, GROUND, 'f'), hB: L(262, GROUND, 'f') });
 { const g = ptsG(G[74]), b = ptsB(Bm[74]); const T = [b.head[0] - 6, b.head[1] + 20];      // Kinn
   G[74].hA = armIK(g.neck, T, 'down', 1.15); }
-G[78] = guard(452, 296, { torso: -86, tLen: .94, head: -76, vA: [70, -80], hA: [-74, -88, 1.08], vB: L(490, GROUND, 'f'), hB: L(386, 358, 'b') }); // Arm schießt durch, auf dem Ballen
-Bm[78] = guard(312, 288, { torso: -118, tLen: .94, head: -165, vA: [-125, -150], hA: [175, 150], vB: L(364, 363, 'f'), hB: L(266, 366, 'b') }); // auf den Zehen, Rücken biegt sich, Arme fliegen
-G[86] = guard(436, 304, { torso: -80, head: -62, vA: [50, -80], hA: [30, -70], vB: L(486, GROUND, 'f'), hB: L(372, GROUND, 'b') });
-Bm[86] = guard(256, 232, { torso: -165, tLen: .92, head: -178, vA: [-30, -10], hA: [20, 30], vB: L(304, 266, 'f', .9), hB: L(290, 286, 'f', .9) }); // fliegt im Bogen
+G[84] = guard(452, 296, { torso: -86, tLen: .94, head: -76, vA: [70, -80], hA: [-74, -88, 1.08], vB: L(490, GROUND, 'f'), hB: L(386, 358, 'b') }); // Arm schießt durch, auf dem Ballen
+Bm[84] = guard(312, 288, { torso: -118, tLen: .94, head: -165, vA: [-125, -150], hA: [175, 150], vB: L(364, 363, 'b'), hB: L(266, 366, 'f') }); // auf den Zehen, Rücken biegt sich, Arme fliegen
+G[90] = guard(436, 304, { torso: -80, head: -62, vA: [50, -80], hA: [30, -70], vB: L(486, GROUND, 'f'), hB: L(372, GROUND, 'b') });
+Bm[90] = guard(256, 232, { torso: -165, tLen: .92, head: -178, vA: [-30, -10], hA: [20, 30], vB: L(328, 258, 'f'), hB: L(320, 280, 'f') }); // fliegt im Bogen, Beine hängen nach
 // --- 97–144: Aufprall, Ausklang -----------------------------------------------
 G[96] = guard(416, 306);
-Bm[96] = guard(224, 346, { torso: 176, tLen: .92, head: 178, vA: [-120, -150], hA: [-160, 170], vB: L(300, 318, 'f'), hB: L(298, 336, 'f') }); // schlägt auf, Beine noch oben
+Bm[96] = guard(224, 346, { torso: 176, tLen: .92, head: 178, vA: [-120, -150], hA: [-160, 170], vB: L(302, 318, 'f'), hB: L(296, 340, 'f') }); // schlägt auf, Beine noch oben
 G[104] = guard(402, 308, { torso: -79 });
 Bm[104] = guard(206, 348, { torso: 178, tLen: .92, head: 180, vA: [20, 10], hA: [-160, -175], vB: L(288, 352, 'f'), hB: L(286, 362, 'f') }); // rutscht
 G[120] = guard(400, 306);
 Bm[120] = guard(198, 350, { torso: 179, tLen: .92, head: 180, vA: [12, 4], hA: [-150, -172], vB: L(282, 362, 'f'), hB: L(280, 354, 'f') });
 G[132] = guard(400, 300, { torso: -84, head: -76, vA: [80, 40], hA: [92, 60], vB: L(440, GROUND, 'f'), hB: L(346, GROUND, 'b') });          // Deckung sinkt
 Bm[132] = guard(198, 350, { torso: 179, tLen: .92, head: 180, vA: [-100, -80], hA: [-150, -172], vB: L(282, 362, 'f'), hB: L(280, 354, 'f') }) // Arm zuckt hoch
-G[144] = guard(400, 287, { torso: -88, head: -84, vA: [92, 88], hA: [86, 84], vB: L(420, GROUND, 'f'), hB: L(382, GROUND, 'f') }); // steht ruhig
+G[144] = guard(400, 287, { torso: -88, head: -84, vA: [92, 88], hA: [86, 84], vB: L(420, GROUND, 'f'), hB: L(382, GROUND, 'b') }); // steht ruhig
 Bm[144] = guard(198, 350, { torso: 179, tLen: .92, head: 180, vA: [12, 4], hA: [-150, -172], vB: L(282, 362, 'f'), hB: L(280, 354, 'f') });
 
 const B = {}; for (const k in Bm) B[k] = M(Bm[k]);
 
 const KEYFRAMES = { 1: 'K', 8: 'B', 16: 'K', 18: 'B', 21: 'K', 26: 'K', 30: 'K', 33: 'B', 35: 'K', 39: 'K',
-  45: 'B', 48: 'K', 52: 'K', 62: 'K', 70: 'B', 74: 'K', 78: 'K', 86: 'B', 96: 'K', 104: 'B', 120: 'K', 132: 'B', 144: 'K' };
+  45: 'B', 48: 'K', 56: 'K', 62: 'K', 70: 'B', 74: 'K', 84: 'K', 90: 'B', 96: 'K', 104: 'B', 120: 'K', 132: 'B', 144: 'K' };
 const BEATS = [
   { f: [1, 16], text: 'Abtasten' }, { f: [17, 28], text: 'Jab / Block' }, { f: [29, 44], text: 'Gerade ins Leere' },
   { f: [45, 60], text: 'Konter zum Körper' }, { f: [61, 72], text: 'Pause' }, { f: [73, 96], text: 'Aufwärtshaken' },
@@ -126,8 +126,8 @@ const NOTES = {
   18: 'Schwarz holt kurz aus', 21: 'Jab trifft die Deckung, Ruck bei Grau', 26: 'zurück in Deckung',
   30: 'Schwarz holt weit aus', 33: 'Hüfte vor, Grau sinkt schon', 35: 'Gerade trifft Luft, Grau ist unten',
   39: 'Schwarz überstreckt, Grau geladen', 45: 'Hüfte führt, Arm noch tief', 48: 'Haken in die Leber',
-  52: 'Schwarz klappt ein, Grau drückt nach', 62: 'Pause: Schwarz taumelt, Grau lädt', 70: 'Grau steigt aus der Hocke',
-  74: 'Aufwärtshaken am Kinn', 78: 'Schwarz auf den Zehen, Arm schießt durch', 86: 'Schwarz fliegt im Bogen',
+  56: 'Schwarz klappt ein, Grau drückt nach', 62: 'Pause: Schwarz taumelt, Grau lädt', 70: 'Grau steigt aus der Hocke',
+  74: 'Aufwärtshaken am Kinn', 84: 'Schwarz auf den Zehen, Arm schießt durch', 90: 'Schwarz fliegt im Bogen',
   96: 'Aufprall auf dem Rücken', 104: 'rutscht', 120: 'liegt', 132: 'Arm zuckt, Deckung sinkt', 144: 'Grau steht ruhig' };
 
 // Wer liegt vorn? Der Angreifer, damit Faust und Arm sichtbar sind.

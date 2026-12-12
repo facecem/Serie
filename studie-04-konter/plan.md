@@ -34,7 +34,9 @@ Eine kurze, einfache Choreografie nach `ANLEITUNG.md`.
 - `keyblatt.html`: zeichnet das Key-Blatt
 - `render.js`: `node render.js` schreibt `keyblatt.png`
 - `animation.html`: Abspielseite
-- `video.js`: rendert alle Bilder und baut mit ffmpeg die Videos
+- `video.js`: rendert alle Bilder und baut mit ffmpeg die Videos (`node video.js einser`)
+- `einser.js`: Zwischenbilder aus Keys
+- `pruefen.js`: automatische Prüfung aller Bilder
 
 ## Stand
 - Key-Blatt fertig: `keyblatt.png` mit 23 Posen (Keys und Breakdowns). Neu rendern mit `node render.js`, mit Rig-Linien: `node render.js --bones`.
@@ -43,4 +45,14 @@ Eine kurze, einfache Choreografie nach `ANLEITUNG.md`.
 - Key-Blatt abgenommen.
 - Blocking fertig: `blocking.mp4` (24 fps) und `blocking-langsam.mp4` (6 fps). Jede Pose steht, bis die nächste kommt.
 - Abspielseite: `animation.html` (Play, Regler, 24/12/6 fps, Rig an/aus). Videos neu rendern mit `node video.js blocking`.
-- Nächster Schritt: Korrekturen nach Rückmeldung, dann alle 144 Bilder auf Einsern.
+- Blocking abgenommen.
+- Keys verschoben, damit der Halt beim Treffer die Bewegung danach nicht frisst: 52→56, 78→84, 86→90. Key-Blatt und Blocking sind neu gerendert.
+- Einser fertig: `einser.mp4` (24 fps) und `einser-langsam.mp4` (6 fps). Engine in `einser.js`:
+  - Spacing-Kurve und Halt pro Abschnitt (`SEG`)
+  - Overlap (`LAG`, `LAG_AT`): Körpertreffer = Rumpf zuerst, Kopf hängt nach; Kopftreffer = Kopf zuerst
+  - Moving Hold (`BREATH`)
+  - Flugbogen (Hüfte x linear, y bremst bzw. beschleunigt), Beine drehen im Flug mit dem Körper
+  - Knie folgen der Bewegung von Bild zu Bild
+- `node pruefen.js` prüft alle 144 Bilder: Boden, Bildrand, Sprünge, Knie, Köpfe, Seiten, Kontakte. Stand: alles in Ordnung.
+- Kandidaten für Wisch-Bilder (Hand fliegt > 60 px pro Bild): 35, 82, 95.
+- Nächster Schritt: Feinschliff mit Effekten (Wisch, Blitz, Impact-Frame, Druckwelle, Staub, Zoom-Puls, Wackeln).

@@ -14,19 +14,22 @@
   <input id="slider" type="range" min="1" max="144" value="1">
   <span id="info"></span>
   <select id="speed"><option value="24">24 fps</option><option value="12">12 fps</option><option value="6">6 fps</option></select>
+  <select id="mode"><option value="einser">Einser</option><option value="blocking">Blocking</option></select>
   <label><input type="checkbox" id="bones"> Rig</label>
 </div>
 <script src="rig.js"></script>
 <script src="posen.js"></script>
+<script src="einser.js"></script>
 <script>
 // Abspielseite. Modus 'blocking': jede Key-/Breakdown-Pose steht, bis die nächste kommt (hart geschnitten).
 const S = window.KONTER, W = 854, H = 480, GROUND = S.GROUND, FIRST = 1, LAST = 144;
 const KF = Object.keys(S.KEYFRAMES).map(Number).sort((a, b) => a - b);
-let MODE = 'blocking', SHOW_LABEL = true;
+let MODE = 'einser', SHOW_LABEL = true;
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 const beat = f => (S.BEATS.find(b => f >= b.f[0] && f <= b.f[1]) || {}).text || '';
 const keyAt = f => KF.filter(k => k <= f).pop();
 function poseAt(who, f) {
+  if (MODE === 'einser') return EINSER.poseAt(who, f);
   const k = keyAt(f);
   return who === 'grey' ? S.G[k] : S.B[k];
 }
@@ -50,7 +53,7 @@ function renderFrame(f) {
     ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = '#333';
     ctx.fillText(`Bild ${f}`, 16, 30);
     ctx.font = '14px sans-serif'; ctx.fillStyle = '#c0392b';
-    ctx.fillText(`${MODE === 'blocking' ? 'Blocking' : 'Einser'} · Pose ${k} (${S.KEYFRAMES[k] === 'K' ? 'Key' : 'Breakdown'}) · ${beat(f)}`, 16, 52);
+    ctx.fillText(MODE === 'blocking' ? `Blocking · Pose ${k} (${S.KEYFRAMES[k] === 'K' ? 'Key' : 'Breakdown'}) · ${beat(f)}` : `Einser${S.KEYFRAMES[f] ? ' · ' + (S.KEYFRAMES[f] === 'K' ? 'Key' : 'Breakdown') : ''} · ${beat(f)}`, 16, 52);
   }
 }
 // Bedienung
@@ -59,6 +62,7 @@ const slider = document.getElementById('slider'), info = document.getElementById
 function show(f) { cur = f; slider.value = f; renderFrame(f); info.textContent = `Bild ${f} / ${LAST}`; }
 slider.oninput = () => show(+slider.value);
 document.getElementById('bones').onchange = () => show(cur);
+document.getElementById('mode').onchange = e => { MODE = e.target.value; show(cur); };
 document.getElementById('play').onclick = e => { playing = !playing; e.target.textContent = playing ? '❚❚' : '▶'; };
 function tick(t) {
   const fps = +document.getElementById('speed').value;
