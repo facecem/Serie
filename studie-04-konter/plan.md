@@ -33,9 +33,14 @@ Eine kurze, einfache Choreografie nach `ANLEITUNG.md`.
 - `posen.js`: Keys und Breakdowns. Schwarz wird gespiegelt notiert (als würde er nach rechts schauen) und beim Laden zurückgespiegelt. Kontakte (Jab, Haken, Aufwärtshaken) zielen per Arm-IK auf die echte Stelle des Gegners.
 - `keyblatt.html`: zeichnet das Key-Blatt
 - `render.js`: `node render.js` schreibt `keyblatt.png`
+- `animation.html`: Abspielseite
+- `video.js`: rendert alle Bilder und baut mit ffmpeg die Videos
 
 ## Stand
 - Key-Blatt fertig: `keyblatt.png` mit 23 Posen (Keys und Breakdowns). Neu rendern mit `node render.js`, mit Rig-Linien: `node render.js --bones`.
 - Kontakte per Arm-IK: Jab (21) auf die Deckung, Leberhaken (48), Aufwärtshaken ans Kinn (74).
 - Bei Treffern von Grau (Bild 39–100) liegt Grau vorn, damit Faust und Arm sichtbar sind.
-- Nächster Schritt: Korrekturen nach Rückmeldung, dann Blocking-Video.
+- Key-Blatt abgenommen.
+- Blocking fertig: `blocking.mp4` (24 fps) und `blocking-langsam.mp4` (6 fps). Jede Pose steht, bis die nächste kommt.
+- Abspielseite: `animation.html` (Play, Regler, 24/12/6 fps, Rig an/aus). Videos neu rendern mit `node video.js blocking`.
+- Nächster Schritt: Korrekturen nach Rückmeldung, dann alle 144 Bilder auf Einsern.

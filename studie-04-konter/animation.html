@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Studie 04 – Konter</title>
+<style>
+  body{margin:0;background:#1b1d22;color:#e8e8ea;font:14px sans-serif;padding:12px}
+  canvas{width:100%;max-width:854px;height:auto;display:block;border-radius:6px;background:#bebebe}
+  .bar{display:flex;gap:8px;align-items:center;margin-top:8px;max-width:854px;flex-wrap:wrap}
+  button,select{background:#262931;color:#e8e8ea;border:1px solid #3a3d47;border-radius:4px;padding:5px 10px;font:inherit;cursor:pointer}
+  #slider{flex:1;min-width:200px} #info{font-variant-numeric:tabular-nums;color:#9a9ca3;min-width:180px}
+</style></head>
+<body>
+<canvas id="cv" width="854" height="480"></canvas>
+<div class="bar">
+  <button id="play">▶</button>
+  <input id="slider" type="range" min="1" max="144" value="1">
+  <span id="info"></span>
+  <select id="speed"><option value="24">24 fps</option><option value="12">12 fps</option><option value="6">6 fps</option></select>
+  <label><input type="checkbox" id="bones"> Rig</label>
+</div>
+<script src="rig.js"></script>
+<script src="posen.js"></script>
+<script>
+// Abspielseite. Modus 'blocking': jede Key-/Breakdown-Pose steht, bis die nächste kommt (hart geschnitten).
+const S = window.KONTER, W = 854, H = 480, GROUND = S.GROUND, FIRST = 1, LAST = 144;
+const KF = Object.keys(S.KEYFRAMES).map(Number).sort((a, b) => a - b);
+let MODE = 'blocking', SHOW_LABEL = true;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const beat = f => (S.BEATS.find(b => f >= b.f[0] && f <= b.f[1]) || {}).text || '';
+const keyAt = f => KF.filter(k => k <= f).pop();
+function poseAt(who, f) {
+  const k = keyAt(f);
+  return who === 'grey' ? S.G[k] : S.B[k];
+}
+function shadow(p) {
+  ctx.save(); ctx.transform(1, 0, -0.28, 0.3, 0.28 * GROUND, 0.7 * GROUND);
+  ctx.filter = 'blur(2px)'; drawStick(ctx, p, '#3c3c3c', 0.28); ctx.restore();
+}
+function renderFrame(f) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#bebebe'; ctx.fillRect(0, 0, W, H);
+  const v = ctx.createRadialGradient(427, 260, 100, 427, 260, 560);
+  v.addColorStop(0, 'rgba(255,255,255,.06)'); v.addColorStop(1, 'rgba(0,0,0,.08)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  const g = solvePose(poseAt('grey', f), 1), b = solvePose(poseAt('black', f), -1);
+  shadow(g); shadow(b);
+  if (S.TOP(f) === 'grey') { drawStick(ctx, b, '#000', 1, -1); drawStick(ctx, g, '#666', 1, 1); }
+  else { drawStick(ctx, g, '#666', 1, 1); drawStick(ctx, b, '#000', 1, -1); }
+  if (document.getElementById('bones').checked) { drawBones(ctx, g); drawBones(ctx, b); }
+  if (SHOW_LABEL) {
+    const k = keyAt(f);
+    ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = '#333';
+    ctx.fillText(`Bild ${f}`, 16, 30);
+    ctx.font = '14px sans-serif'; ctx.fillStyle = '#c0392b';
+    ctx.fillText(`${MODE === 'blocking' ? 'Blocking' : 'Einser'} · Pose ${k} (${S.KEYFRAMES[k] === 'K' ? 'Key' : 'Breakdown'}) · ${beat(f)}`, 16, 52);
+  }
+}
+// Bedienung
+let cur = 1, playing = false, last = 0;
+const slider = document.getElementById('slider'), info = document.getElementById('info');
+function show(f) { cur = f; slider.value = f; renderFrame(f); info.textContent = `Bild ${f} / ${LAST}`; }
+slider.oninput = () => show(+slider.value);
+document.getElementById('bones').onchange = () => show(cur);
+document.getElementById('play').onclick = e => { playing = !playing; e.target.textContent = playing ? '❚❚' : '▶'; };
+function tick(t) {
+  const fps = +document.getElementById('speed').value;
+  if (playing && t - last >= 1000 / fps) { last = t; show(cur >= LAST ? FIRST : cur + 1); }
+  requestAnimationFrame(tick);
+}
+show(1); requestAnimationFrame(tick);
+</script></body></html>
