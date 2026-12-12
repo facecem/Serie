@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Studie 04 – Key-Blatt</title>
+<style>body{margin:0;background:#222}canvas{display:block}</style></head>
+<body><canvas id="cv"></canvas>
+<script src="rig.js"></script>
+<script src="posen.js"></script>
+<script>
+// Key-Blatt: jede Key-/Breakdown-Pose als Ausschnitt der Bühne, 3 Spalten
+const S = window.KONTER, W = 854, GROUND = S.GROUND;
+const CROP = window.CROP || { x: 60, y: 140, w: 734, h: 250 }, SC = window.SC || 0.8, COLS = window.COLS || 3, PAD = 4;
+const frames = (window.ONLY || Object.keys(S.KEYFRAMES).map(Number)).sort((a, b) => a - b);
+const cw = CROP.w * SC, ch = CROP.h * SC, rows = Math.ceil(frames.length / COLS);
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+cv.width = COLS * cw + (COLS + 1) * PAD; cv.height = rows * ch + (rows + 1) * PAD;
+ctx.fillStyle = '#222'; ctx.fillRect(0, 0, cv.width, cv.height);
+const beat = f => (S.BEATS.find(b => f >= b.f[0] && f <= b.f[1]) || {}).text || '';
+function shadow(p) {
+  ctx.save(); ctx.transform(1, 0, -0.28, 0.3, 0.28 * GROUND, 0.7 * GROUND);
+  ctx.filter = 'blur(2px)'; drawStick(ctx, p, '#3c3c3c', 0.28); ctx.restore();
+}
+frames.forEach((f, i) => {
+  const ox = PAD + (i % COLS) * (cw + PAD), oy = PAD + Math.floor(i / COLS) * (ch + PAD);
+  ctx.save(); ctx.beginPath(); ctx.rect(ox, oy, cw, ch); ctx.clip();
+  ctx.translate(ox, oy); ctx.scale(SC, SC); ctx.translate(-CROP.x, -CROP.y);
+  ctx.fillStyle = '#bebebe'; ctx.fillRect(0, 0, W, 480);
+  const g = solvePose(S.G[f], 1), b = solvePose(S.B[f], -1);
+  shadow(g); shadow(b);
+  if (S.TOP(f) === 'grey') { drawStick(ctx, b, '#000', 1, -1); drawStick(ctx, g, '#666', 1, 1); }
+  else { drawStick(ctx, g, '#666', 1, 1); drawStick(ctx, b, '#000', 1, -1); }
+  if (window.SHOW_BONES) { drawBones(ctx, g); drawBones(ctx, b); }
+  ctx.restore();
+  ctx.fillStyle = '#c0392b'; ctx.font = 'bold 17px sans-serif';
+  ctx.fillText(`${f} ${S.KEYFRAMES[f] === 'K' ? 'Key' : 'Breakdown'}`, ox + 8, oy + 21);
+  ctx.fillStyle = '#333'; ctx.font = '13px sans-serif';
+  ctx.fillText(beat(f), ox + 8, oy + 38);
+  ctx.fillStyle = '#444'; ctx.font = 'italic 12px sans-serif';
+  ctx.fillText(S.NOTES[f] || '', ox + 8, oy + ch - 8);
+});
+</script></body></html>
