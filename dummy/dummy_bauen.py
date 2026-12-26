@@ -465,6 +465,34 @@ def gehen(f):
     P.update(pz=.914-.016*math.cos(2*w-.3), px=.016*math.sin(w), hz=-7*math.cos(w), cz=14*math.cos(w-.1), hy=2.5*math.sin(w), cy=-3*math.sin(w), cx=4, kx=1)
     return P
 
+# Sprung auf der Stelle. Flug = Wurfparabel mit 9,81 m/s2, Abdruck und Landung passen im Tempo dazu.
+AB, LAND, ENDE = 18, 33, 58                 # Bild: Abheben, Aufsetzen, Schluss
+def sprung(f):
+    k = lambda *p: kurve(f, p)
+    hoch, tief, tief2 = 1.0, .62, .64       # Huefthoehe beim Abheben, in der Hocke, beim Abfedern
+    luft = AB <= f <= LAND
+    if f <= 10: pz = k((0, .926), (10, tief))
+    elif f <= 12: pz = tief
+    elif f <= AB: pz = tief + (hoch-tief)*((f-12)/(AB-12))**2
+    elif luft: x = (f-AB)/FPS; pz = hoch + 9.81/2*x*((LAND-AB)/FPS-x)
+    elif f <= 39: pz = tief2 + (hoch-tief2)*(1-(f-LAND)/6)**2
+    else: pz = k((39, tief2), (41, tief2+.01), (54, .926), (ENDE, .926))
+    fp = k((0, 0), (12, 0), (AB, 50), (22, 58), (28, 34), (LAND, 50), (37, 0), (ENDE, 0))
+    zeh = k((AB, 1), (AB+4, -.1), (LAND-4, -.1), (LAND, 1)) if luft else 1
+    an = math.sin(math.pi*(f-AB)/(LAND-AB))**2 if luft else 0
+    P = dict(pz=pz, py=k((0, 0), (10, .10), (12, .10), (AB, -.06), (LAND, -.06), (39, .09), (41, .09), (54, 0), (ENDE, 0)),
+             hx=k((0, 0), (10, 34), (12, 34), (AB, 2), (25, 6), (LAND, 8), (39, 32), (41, 31), (54, 0), (ENDE, 0)),
+             cx=k((0, 1.2), (10, 26), (12, 27), (AB, -8), (25, 4), (LAND, 6), (39, 25), (42, 24), (55, 1.2), (ENDE, 1.2)),
+             kx=k((0, 0), (10, 12), (13, 6), (AB, -14), (25, -4), (LAND, 8), (40, 14), (54, 0), (ENDE, 0)))
+    for e in ('.L', '.R'):
+        P['fz'+e] = pz-hoch + .17*an if luft else 0
+        P['fp'+e] = fp; P['zeh'+e] = fp*zeh
+        P['as'+e] = k((0, 0), (9, 58), (12, 62), (AB+1, -152), (25, -138), (LAND, -72), (40, 22), (46, 14), (55, 0), (ENDE, 0))
+        P['ae'+e] = k((0, 15), (11, 22), (15, 45), (AB+1, 14), (26, 28), (LAND, 34), (40, 30), (55, 15), (ENDE, 15))
+        P['ad'+e] = k((0, 77), (12, 74), (AB, 78), (27, 66), (LAND, 60), (40, 68), (55, 77), (ENDE, 77))
+        P['faust'+e] = k((0, .22), (12, .6), (AB, .1), (LAND, .1), (40, .3), (55, .22), (ENDE, .22))
+    return P
+
 # Kampfhaltung: links vorn
 WACHE = {'ik': 1, 'hz': -32, 'cz': -8, 'cx': 7, 'px': 0, 'py': .01, 'pz': .865, 'kx': 5, 'kz': -4,
          'faust.L': 1, 'faust.R': 1, 'ax.L': .115, 'ay.L': -.36, 'az.L': 1.44, 'ax.R': -.065, 'ay.R': -.235, 'az.R': 1.43,
@@ -504,7 +532,7 @@ tritt = keys([
     (22, 'w', {'pz': .88, 'py': -.17, 'hz': -8, 'hx': 4, 'cx': 9, 'cz': -12, 'fy.R': -.38, 'fz.R': .48, 'fp.R': 5, 'zeh.R': 0, 'fw.L': -10, 'ax.R': -.09, 'ay.R': -.34, 'az.R': 1.40}),
     (31, 'w', None), (40, 'w', None)])
 
-schreibe('Idle', 72, idle); schreibe('Gehen', 26, gehen)
+schreibe('Idle', 72, idle); schreibe('Gehen', 26, gehen); schreibe('Sprung', ENDE, sprung)
 schreibe('Schlag', schlag[1], schlag[0]); schreibe('Tritt', tritt[1], tritt[0])
 print('groesster Abstand Fuss/Ziel (m):', round(MAXFEHLER[0], 4))
 

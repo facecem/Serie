@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Test-Dummy in 3D</title>
-<meta name="claude:search" content="Interaktiver 3D-Betrachter für einen Crashtest-Dummy mit Skelett. Man dreht und zoomt die Figur, startet Animationen (Stehen, Gehen, Schlag, Tritt, T-Pose), läuft Bild für Bild durch und blendet das Skelett ein. Weiße Figur auf leuchtend gelbem Grund. Auch: Character Dummy, Mannequin, Rig Viewer, GLB Viewer.">
+<meta name="claude:search" content="Interaktiver 3D-Betrachter für einen Crashtest-Dummy mit Skelett. Man dreht und zoomt die Figur, startet Animationen (Stehen, Gehen, Sprung, Schlag, Tritt, T-Pose), läuft Bild für Bild durch und blendet das Skelett ein. Weiße Figur auf leuchtend gelbem Grund. Auch: Character Dummy, Mannequin, Rig Viewer, GLB Viewer.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,500;112,800&display=swap">
 <style>
 :root{color-scheme:light;--gelb:#f4b400;--ink:#15130c;--hell:#fff}
@@ -74,7 +74,7 @@ try {
   const sonne = new THREE.DirectionalLight('#fff', 2.2);
   sonne.position.set(-2, 4, 3); sonne.castShadow = true;
   sonne.shadow.mapSize.set(2048, 2048); sonne.shadow.radius = 5; sonne.shadow.normalBias = .02;
-  Object.assign(sonne.shadow.camera, { left: -2, right: 2, top: 2.5, bottom: -2 });
+  Object.assign(sonne.shadow.camera, { left: -2, right: 2, top: 3, bottom: -2 });
   scene.add(sonne);
   const boden = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: .32 }));
   boden.rotation.x = -Math.PI / 2; boden.receiveShadow = true; scene.add(boden);
@@ -82,10 +82,11 @@ try {
   const cam = new THREE.PerspectiveCamera(30, 1, .05, 50);
   const orbit = new OrbitControls(cam, renderer.domElement);
   orbit.minDistance = .5; orbit.maxDistance = 12; orbit.maxPolarAngle = Math.PI * .52;
+  let hoch = false;   // Sprung braucht mehr Platz nach oben
   function blick(grad) {
     const seiten = $('bild').clientWidth / $('bild').clientHeight;
-    const d = Math.max(4.4, 2.35 / seiten / .536), w = grad * Math.PI / 180;
-    orbit.target.set(0, .95, 0);
+    const d = Math.max(hoch ? 6.2 : 4.4, 2.35 / seiten / .536), w = grad * Math.PI / 180;
+    orbit.target.set(0, hoch ? 1.3 : .95, 0);
     cam.position.set(Math.sin(w) * d, 1.25, Math.cos(w) * d); orbit.update();
   }
 
@@ -106,11 +107,15 @@ try {
   $('laden').hidden = true;
 
   const mixer = new THREE.AnimationMixer(gltf.scene);
-  const namen = [['Idle', 'Stehen'], ['Gehen', 'Gehen'], ['Schlag', 'Schlag'], ['Tritt', 'Tritt'], ['T-Pose', 'T-Pose']];
+  const namen = [['Idle', 'Stehen'], ['Gehen', 'Gehen'], ['Sprung', 'Sprung'], ['Schlag', 'Schlag'], ['Tritt', 'Tritt'], ['T-Pose', 'T-Pose']];
   let clip, laeuft = !matchMedia('(prefers-reduced-motion: reduce)').matches, t = 0;
   function starte(n) {
     clip = gltf.animations.find(c => c.name === n);
     mixer.stopAllAction(); mixer.clipAction(clip).play(); t = 0;
+    if (hoch !== (n === 'Sprung')) {
+      const w = Math.atan2(cam.position.x - orbit.target.x, cam.position.z - orbit.target.z) * 180 / Math.PI;
+      hoch = !hoch; blick(w);
+    }
     $('zeit').max = Math.round(clip.duration * FPS);
     for (const b of $('aktionen').children) b.setAttribute('aria-pressed', b.dataset.n === n);
   }
