@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test-Dummy in 3D</title>
+<meta name="claude:search" content="Interaktiver 3D-Betrachter für einen Crashtest-Dummy mit Skelett. Man dreht und zoomt die Figur, startet Animationen (Stehen, Gehen, Schlag, Tritt, T-Pose), läuft Bild für Bild durch und blendet das Skelett ein. Weiße Figur auf leuchtend gelbem Grund. Auch: Character Dummy, Mannequin, Rig Viewer, GLB Viewer.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,500;112,800&display=swap">
+<style>
+:root{color-scheme:light;--gelb:#f4b400;--ink:#15130c;--hell:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--gelb);color:var(--ink);font:500 16px/1.4 Archivo,"Arial",sans-serif;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
+main{position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+h1{position:absolute;z-index:1;margin:0;left:20px;top:16px;font-size:clamp(32px,6vw,52px);line-height:1;font-weight:800;font-stretch:112%;pointer-events:none}
+#info{position:absolute;z-index:1;left:20px;bottom:12px;margin:0;font-size:14px;pointer-events:none}
+#laden{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:20px;margin:0}
+#laden[hidden]{display:none}
+footer{background:var(--ink);color:var(--hell);padding:12px 20px 16px;display:grid;gap:10px}
+.reihe{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;min-height:44px;min-width:44px;padding:0 14px;border:0;border-radius:6px;background:#35322a;color:var(--hell);cursor:pointer}
+button:hover{background:#4a463b}
+button[aria-pressed=true]{background:var(--gelb);color:var(--ink)}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input{flex:1 1 80px;height:44px;margin:0;accent-color:var(--gelb)}
+output{min-width:3.6em;font-variant-numeric:tabular-nums;text-align:right}
+@media(max-width:480px){button{padding:0 11px;font-size:15px}footer{padding-inline:16px}h1,#info{left:16px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Test-Dummy</h1>
+<p id="laden" role="status">Modell wird geladen</p>
+<canvas id="bild" aria-label="Drehbares 3D-Modell des Test-Dummys"></canvas>
+<p id="info">Ziehen dreht, zwei Finger oder Mausrad zoomt.<br>Blau = linke Seite, Rot = rechte Seite</p>
+</main>
+<footer>
+<div class="reihe" id="aktionen" role="group" aria-label="Animation"></div>
+<div class="reihe">
+<button id="spiel">Pause</button>
+<button id="zurueck" aria-label="Ein Bild zurück">−1</button>
+<button id="vor" aria-label="Ein Bild vor">+1</button>
+<input id="zeit" type="range" min="0" max="72" step="1" value="0" aria-label="Bild">
+<output id="nr">Bild 0</output>
+</div>
+<div class="reihe">
+<button id="langsam" aria-pressed="false">Zeitlupe</button>
+<button id="knochen" aria-pressed="false">Skelett</button>
+<button data-blick="0">Vorn</button>
+<button data-blick="90">Seite</button>
+<button data-blick="180">Hinten</button>
+</div>
+</footer>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+const $ = id => document.getElementById(id);
+const FPS = 24;
+try {
+  const THREE = await import('three');
+  const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+
+  const renderer = new THREE.WebGLRenderer({ canvas: $('bild'), antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#f4b400');
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
+  scene.environmentIntensity = .55;
+  const sonne = new THREE.DirectionalLight('#fff', 2.2);
+  sonne.position.set(-2, 4, 3); sonne.castShadow = true;
+  sonne.shadow.mapSize.set(2048, 2048); sonne.shadow.radius = 5; sonne.shadow.normalBias = .02;
+  Object.assign(sonne.shadow.camera, { left: -2, right: 2, top: 2.5, bottom: -2 });
+  scene.add(sonne);
+  const boden = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: .32 }));
+  boden.rotation.x = -Math.PI / 2; boden.receiveShadow = true; scene.add(boden);
+
+  const cam = new THREE.PerspectiveCamera(30, 1, .05, 50);
+  const orbit = new OrbitControls(cam, renderer.domElement);
+  orbit.minDistance = .5; orbit.maxDistance = 12; orbit.maxPolarAngle = Math.PI * .52;
+  function blick(grad) {
+    const seiten = $('bild').clientWidth / $('bild').clientHeight;
+    const d = Math.max(4.4, 2.35 / seiten / .536), w = grad * Math.PI / 180;
+    orbit.target.set(0, .95, 0);
+    cam.position.set(Math.sin(w) * d, 1.25, Math.cos(w) * d); orbit.update();
+  }
+
+  // Eigene Datei mit Fortschritt laden
+  const antwort = await fetch('dummy.glb');
+  if (!antwort.ok) throw new Error('HTTP ' + antwort.status);
+  const leser = antwort.body.getReader(), teile = []; let bytes = 0;
+  for (;;) {
+    const { done, value } = await leser.read(); if (done) break;
+    teile.push(value); bytes += value.length;
+    $('laden').textContent = `Modell wird geladen: ${(bytes / 1e6).toFixed(1).replace('.', ',')} MB`;
+  }
+  const gltf = await new GLTFLoader().parseAsync(await new Blob(teile).arrayBuffer(), '');
+  gltf.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
+  scene.add(gltf.scene);
+  const skelett = new THREE.SkeletonHelper(gltf.scene); skelett.visible = false;
+  skelett.material.vertexColors = false; skelett.material.color.set('#d4003c'); scene.add(skelett);
+  $('laden').hidden = true;
+
+  const mixer = new THREE.AnimationMixer(gltf.scene);
+  const namen = [['Idle', 'Stehen'], ['Gehen', 'Gehen'], ['Schlag', 'Schlag'], ['Tritt', 'Tritt'], ['T-Pose', 'T-Pose']];
+  let clip, laeuft = !matchMedia('(prefers-reduced-motion: reduce)').matches, t = 0;
+  function starte(n) {
+    clip = gltf.animations.find(c => c.name === n);
+    mixer.stopAllAction(); mixer.clipAction(clip).play(); t = 0;
+    $('zeit').max = Math.round(clip.duration * FPS);
+    for (const b of $('aktionen').children) b.setAttribute('aria-pressed', b.dataset.n === n);
+  }
+  $('aktionen').innerHTML = namen.map(([n, d]) => `<button data-n="${n}" aria-pressed="false">${d}</button>`).join('');
+  $('aktionen').onclick = e => { if (e.target.dataset.n) starte(e.target.dataset.n); };
+  const setze = an => { laeuft = an; $('spiel').textContent = an ? 'Pause' : 'Start'; };
+  const schritt = k => { setze(false); const n = +$('zeit').max; t = n ? ((Math.round(t * FPS) + k + n + 1) % (n + 1)) / FPS : 0; };
+  $('spiel').onclick = () => setze(!laeuft);
+  $('vor').onclick = () => schritt(1);
+  $('zurueck').onclick = () => schritt(-1);
+  $('zeit').oninput = e => { setze(false); t = e.target.value / FPS; };
+  const schalter = (id, f) => $(id).onclick = e => { const an = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', an); f(an); };
+  let tempo = 1;
+  schalter('langsam', an => tempo = an ? .25 : 1);
+  schalter('knochen', an => {
+    skelett.visible = an;
+    gltf.scene.traverse(o => { if (o.isMesh) { o.material.transparent = an; o.material.opacity = an ? .35 : 1; o.material.depthWrite = !an; o.material.needsUpdate = true; } });
+  });
+  document.querySelectorAll('[data-blick]').forEach(b => b.onclick = () => blick(+b.dataset.blick));
+
+  let gesetzt = false;
+  const groesse = new ResizeObserver(() => {
+    const c = $('bild'), w = c.clientWidth, h = c.clientHeight; if (!w || !h) return;
+    renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+    if (!gesetzt) { blick(-24); gesetzt = true; }
+  });
+  groesse.observe($('bild'));
+  setze(laeuft); starte('Idle');
+  let vorher = performance.now();
+  renderer.setAnimationLoop(jetzt => {
+    const dt = Math.min(.1, (jetzt - vorher) / 1000); vorher = jetzt;
+    if (laeuft && clip.duration) t = (t + dt * tempo) % clip.duration;
+    // knapp vor dem Ende bleiben, sonst springt die Schleife auf Bild 0
+    mixer.setTime(Math.min(t, Math.max(0, clip.duration - 1e-4)));
+    const b = Math.round(t * FPS); if (laeuft || +$('zeit').value !== b) $('zeit').value = b;
+    $('nr').textContent = 'Bild ' + b;
+    orbit.update(); renderer.render(scene, cam);
+  });
+} catch (e) {
+  $('laden').hidden = false;
+  $('laden').textContent = 'Das Modell konnte nicht geladen werden (' + e.message + '). Bitte die Seite neu laden.';
+}
+</script>
+</body>
+</html>
