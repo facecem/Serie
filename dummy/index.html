@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Test-Dummy in 3D</title>
-<meta name="claude:search" content="Interaktiver 3D-Betrachter für einen Crashtest-Dummy mit Skelett. Man dreht und zoomt die Figur, startet Animationen (Stehen, Gehen, Sprung, Schlag, Tritt, T-Pose), läuft Bild für Bild durch und blendet das Skelett ein. Weiße Figur auf leuchtend gelbem Grund. Auch: Character Dummy, Mannequin, Rig Viewer, GLB Viewer.">
+<meta name="claude:search" content="Interaktiver 3D-Betrachter für einen Crashtest-Dummy mit Skelett. Man dreht und zoomt die Figur, startet Animationen (Stehen, Gehen, Sprung, Anime-Sprung mit Salto, Schlag, Tritt, T-Pose), läuft Bild für Bild durch und blendet das Skelett ein. Gezeichneter Anime-Look mit Konturlinien, Speedlines und Staub, weiße Figur auf leuchtend gelbem Grund. Auch: Character Dummy, Mannequin, Rig Viewer, GLB Viewer.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,500;112,800&display=swap">
 <style>
 :root{color-scheme:light;--gelb:#f4b400;--ink:#15130c;--hell:#fff}
@@ -15,7 +15,8 @@ main{position:relative}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
 h1{position:absolute;z-index:1;margin:0;left:20px;top:16px;font-size:clamp(32px,6vw,52px);line-height:1;font-weight:800;font-stretch:112%;pointer-events:none}
-#info{position:absolute;z-index:1;left:20px;bottom:12px;margin:0;font-size:14px;pointer-events:none}
+#fx{pointer-events:none}
+#info{margin:0;font-size:14px;color:#cfc9b8}
 #laden{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:20px;margin:0}
 #laden[hidden]{display:none}
 footer{background:var(--ink);color:var(--hell);padding:12px 20px 16px;display:grid;gap:10px}
@@ -26,7 +27,7 @@ button[aria-pressed=true]{background:var(--gelb);color:var(--ink)}
 :focus-visible{outline:3px solid #fff;outline-offset:2px}
 input{flex:1 1 80px;height:44px;margin:0;accent-color:var(--gelb)}
 output{min-width:3.6em;font-variant-numeric:tabular-nums;text-align:right}
-@media(max-width:480px){button{padding:0 11px;font-size:15px}footer{padding-inline:16px}h1,#info{left:16px}}
+@media(max-width:480px){button{padding:0 11px;font-size:15px}footer{padding-inline:16px}h1{left:16px}#aktionen,#ansicht{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding:3px 16px;scrollbar-width:none}#aktionen button,#ansicht button{flex:none}}
 </style>
 </head>
 <body>
@@ -34,7 +35,7 @@ output{min-width:3.6em;font-variant-numeric:tabular-nums;text-align:right}
 <h1>Test-Dummy</h1>
 <p id="laden" role="status">Modell wird geladen</p>
 <canvas id="bild" aria-label="Drehbares 3D-Modell des Test-Dummys"></canvas>
-<p id="info">Ziehen dreht, zwei Finger oder Mausrad zoomt.<br>Blau = linke Seite, Rot = rechte Seite</p>
+<canvas id="fx" aria-hidden="true"></canvas>
 </main>
 <footer>
 <div class="reihe" id="aktionen" role="group" aria-label="Animation"></div>
@@ -45,13 +46,15 @@ output{min-width:3.6em;font-variant-numeric:tabular-nums;text-align:right}
 <input id="zeit" type="range" min="0" max="72" step="1" value="0" aria-label="Bild">
 <output id="nr">Bild 0</output>
 </div>
-<div class="reihe">
+<div class="reihe" id="ansicht">
 <button id="langsam" aria-pressed="false">Zeitlupe</button>
+<button id="anime" aria-pressed="true">Anime-Look</button>
 <button id="knochen" aria-pressed="false">Skelett</button>
 <button data-blick="0">Vorn</button>
 <button data-blick="90">Seite</button>
 <button data-blick="180">Hinten</button>
 </div>
+<p id="info">Ziehen dreht, zwei Finger oder Mausrad zoomt. Blau = linke Seite, Rot = rechte Seite</p>
 </footer>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
@@ -80,14 +83,15 @@ try {
   boden.rotation.x = -Math.PI / 2; boden.receiveShadow = true; scene.add(boden);
 
   const cam = new THREE.PerspectiveCamera(30, 1, .05, 50);
+  let folgt = 0;      // so weit ist die Kamera gerade mit nach oben gefahren
   const orbit = new OrbitControls(cam, renderer.domElement);
   orbit.minDistance = .5; orbit.maxDistance = 12; orbit.maxPolarAngle = Math.PI * .52;
-  let hoch = false;   // Sprung braucht mehr Platz nach oben
+  let hoch = false, vorn = 0;   // Sprung braucht Platz nach oben, Schlag und Tritt nach vorn
   function blick(grad) {
     const seiten = $('bild').clientWidth / $('bild').clientHeight;
-    const d = Math.max(hoch ? 6.2 : 4.4, 2.35 / seiten / .536), w = grad * Math.PI / 180;
-    orbit.target.set(0, hoch ? 1.3 : .95, 0);
-    cam.position.set(Math.sin(w) * d, 1.25, Math.cos(w) * d); orbit.update();
+    const d = Math.max(hoch ? 6.4 : 4.4, 2.35 / seiten / .536), w = grad * Math.PI / 180;
+    folgt = 0; orbit.target.set(0, hoch ? 1.3 : .95, vorn);
+    cam.position.set(Math.sin(w) * d, 1.25, Math.cos(w) * d + vorn); orbit.update();
   }
 
   // Eigene Datei mit Fortschritt laden
@@ -102,19 +106,119 @@ try {
   const gltf = await new GLTFLoader().parseAsync(await new Blob(teile).arrayBuffer(), '');
   gltf.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
   scene.add(gltf.scene);
+
+  // Anime-Look: drei harte Lichtstufen und eine Konturhülle (Rückseiten, nach aussen geschoben)
+  const stufen = new THREE.DataTexture(new Uint8Array([120, 120, 205, 255]), 4, 1, THREE.RedFormat);
+  stufen.minFilter = stufen.magFilter = THREE.NearestFilter; stufen.needsUpdate = true;
+  const TINTE = '#15130c', kontur = new THREE.MeshBasicMaterial({ color: TINTE, side: THREE.BackSide });
+  kontur.onBeforeCompile = s => s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * .0052;');
+  const teileListe = [], huellen = [];
+  gltf.scene.traverse(o => { if (o.isMesh) teileListe.push(o); });
+  for (const o of teileListe) {
+    o.userData.echt = o.material;
+    const farbe = o.material.color.clone();
+    if (o.material.name === 'Schale') farbe.set('#fffaf0');
+    if (o.material.name === 'Gelenk') farbe.set('#3a3d4c');
+    o.userData.toon = new THREE.MeshToonMaterial({ color: farbe, gradientMap: stufen });
+    if (o.material.name.startsWith('Marker')) continue;
+    const h = new THREE.SkinnedMesh(o.geometry, kontur);
+    h.bind(o.skeleton, o.bindMatrix); h.frustumCulled = false; o.parent.add(h); huellen.push(h);
+  }
+  let anime = true;
+  const look = () => {
+    for (const o of teileListe) o.material = anime ? o.userData.toon : o.userData.echt;
+    for (const h of huellen) h.visible = anime && !skelett.visible;
+    scene.environmentIntensity = anime ? 0 : .55; sonne.intensity = anime ? 2.6 : 2.2; himmel.intensity = anime ? .9 : 0;
+    sonne.shadow.radius = anime ? 1 : 5;
+  };
+  const himmel = new THREE.AmbientLight('#e9e4ff', 0); scene.add(himmel);
+
+  // Staub: gezeichnete Wolken, Ort und Größe hängen nur vom Bild ab, darum klappt auch Bild für Bild
+  const zufall = n => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
+  const wolken = Array.from({ length: 22 }, () => {
+    const g = new THREE.Group(), k = new THREE.SphereGeometry(1, 20, 14);
+    const rand = new THREE.Mesh(k, new THREE.MeshBasicMaterial({ color: TINTE, side: THREE.BackSide }));
+    g.add(new THREE.Mesh(k, new THREE.MeshToonMaterial({ color: '#fff', gradientMap: stufen })), rand);
+    g.userData.rand = rand; g.visible = false; scene.add(g); return g;
+  });
+  // Effekte je Animation: b = Bild, staub [Dauer, Weite, x, z], treffer [Knochen, Dauer, Größe], linien [Dauer, Art], beben [Dauer, Pixel]
+  const EFFEKTE = {
+    'Anime-Sprung': [{ b: 19, staub: [15, 1.1, 0, 0], beben: [4, 7], linien: [9, 'fall'] }, { b: 28, linien: [9, 'fall'] }, { b: 37, linien: [7, 'fall'] },
+      { b: 44, staub: [20, 1.9, 0, .1], beben: [9, 20], linien: [5, 'zoom'], treffer: ['HandR', 4, .30] }],
+    Schlag: [{ b: 6, linien: [3, 'zoom'], treffer: ['HandL', 3, .13], beben: [3, 4] }, { b: 19, linien: [6, 'zoom'], treffer: ['HandR', 5, .26], beben: [7, 13], staub: [13, .7, .1, .6] }],
+    Tritt: [{ b: 9, staub: [9, .5, -.13, -.23] }, { b: 12, linien: [6, 'zoom'], treffer: ['ToesR', 5, .27], beben: [7, 12] }],
+    Sprung: [{ b: 18, staub: [9, .5, 0, 0] }, { b: 33, staub: [11, .7, 0, 0], beben: [4, 4] }],
+  };
+  const v3 = new THREE.Vector3(), stift = $('fx').getContext('2d');
+  function effekte(b) {
+    const c = $('fx'), W = $('bild').clientWidth, H = $('bild').clientHeight, d = renderer.getPixelRatio();
+    if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); }
+    stift.setTransform(d, 0, 0, d, 0, 0); stift.clearRect(0, 0, W, H);
+    for (const w of wolken) w.visible = false;
+    let dx = 0, dy = 0;
+    const liste = anime && !skelett.visible ? EFFEKTE[clip.name] || [] : [];
+    for (const e of liste) {
+      const n = Math.floor(b + 1e-3) - e.b, an = a => a && n >= 0 && n < a[0];
+      if (an(e.beben) && !ruhig) { const k = e.beben[1] * (1 - n / e.beben[0]); dx = k * (n % 2 ? -.5 : .5); dy = k * (n % 2 ? 1 : -1); }
+      if (an(e.staub)) {
+        const [dauer, weit, x, z] = e.staub, q = (n + 1) / dauer, raus = 1 - (1 - q) ** 3;
+        wolken.forEach((w, i) => {
+          const a = (i + zufall(i) * .7) / wolken.length * Math.PI * 2, s = (.35 + .65 * zufall(i + 40)) * .17 * weit ** .5 * Math.sin(Math.PI * Math.min(1, .28 + q * .72));
+          const R = .18 + weit * raus * (.65 + .35 * zufall(i + 80));
+          w.visible = s > .008; w.scale.setScalar(Math.max(s, .001)); w.userData.rand.scale.setScalar(1 + .009 / Math.max(s, .009));
+          w.position.set(x + Math.cos(a) * R, s * .75 + q * .16 * zufall(i + 9), z + Math.sin(a) * R);
+        });
+      }
+    }
+    cam.setViewOffset(W, H, dx, dy, W, H); cam.updateMatrixWorld(); gltf.scene.updateMatrixWorld(true);
+    const punkt = name => { gltf.scene.getObjectByName(name).getWorldPosition(v3).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H]; };
+    for (const e of liste) {
+      const n = Math.floor(b + 1e-3) - e.b;
+      if (e.linien && n >= 0 && n < e.linien[0]) {
+        const f = e.b * 50 + n * 97, stark = 1 - .6 * n / e.linien[0];
+        for (let i = 0; i < 46; i++) {
+          const z1 = zufall(f + i), z2 = zufall(f + i + 300); stift.fillStyle = i % 4 ? '#fff' : TINTE; stift.beginPath();
+          if (e.linien[1] === 'fall') {
+            // seitlich dicht, um die Figur herum frei
+            const u = z1 * 2 - 1, x = W / 2 + Math.sign(u) * (.17 + .33 * Math.abs(u)) * W, y = z2 * H * 1.2 - H * .2, l = H * (.2 + .45 * zufall(f + i + 600)) * stark, br = 1 + 3 * z2;
+            stift.moveTo(x, y); stift.lineTo(x + br, y + l / 2); stift.lineTo(x, y + l); stift.lineTo(x - br, y + l / 2);
+          } else {
+            const [mx, my] = e.treffer ? punkt(e.treffer[0]) : [W / 2, H / 2], a = (i + z1) / 46 * Math.PI * 2, R = Math.hypot(W, H);
+            const innen = Math.min(W, H) * (.46 + .30 * z2 + .10 * n), br = .010 + .016 * z1 * stark;
+            stift.moveTo(mx + Math.cos(a) * innen, my + Math.sin(a) * innen); stift.lineTo(mx + Math.cos(a - br) * R, my + Math.sin(a - br) * R); stift.lineTo(mx + Math.cos(a + br) * R, my + Math.sin(a + br) * R);
+          }
+          stift.fill();
+        }
+      }
+      if (e.treffer && n >= 0 && n < e.treffer[1]) {
+        const [name, dauer, gr] = e.treffer, [x, y] = punkt(name), k = gr * H * .68 / (cam.position.distanceTo(orbit.target) * .268) * [.75, 1.1, 1, .8, .5][n];
+        const stern = (faktor, farbe) => {
+          stift.fillStyle = farbe; stift.beginPath();
+          for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2 + n * .4, q = k * faktor * (i % 2 ? .42 : .75 + .5 * zufall(i + n * 31 + e.b)); stift.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
+          stift.closePath(); stift.fill();
+        };
+        stift.globalCompositeOperation = 'source-over';
+        stern(1.14, TINTE); stern(1, '#fff'); stern(.6, '#ff3b1f');
+        if (n >= 1) { stift.globalCompositeOperation = 'destination-out'; stift.beginPath(); stift.arc(x, y, k * (.10 + .13 * n), 0, 7); stift.fill(); stift.globalCompositeOperation = 'source-over'; }
+      }
+    }
+  }
+  const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const skelett = new THREE.SkeletonHelper(gltf.scene); skelett.visible = false;
   skelett.material.vertexColors = false; skelett.material.color.set('#d4003c'); scene.add(skelett);
+  look();
   $('laden').hidden = true;
 
   const mixer = new THREE.AnimationMixer(gltf.scene);
-  const namen = [['Idle', 'Stehen'], ['Gehen', 'Gehen'], ['Sprung', 'Sprung'], ['Schlag', 'Schlag'], ['Tritt', 'Tritt'], ['T-Pose', 'T-Pose']];
-  let clip, laeuft = !matchMedia('(prefers-reduced-motion: reduce)').matches, t = 0;
+  const namen = [['Idle', 'Stehen'], ['Gehen', 'Gehen'], ['Sprung', 'Sprung'], ['Anime-Sprung', 'Anime-Sprung'], ['Schlag', 'Schlag'], ['Tritt', 'Tritt'], ['T-Pose', 'T-Pose']];
+  let clip, laeuft = !ruhig, t = 0;
   function starte(n) {
     clip = gltf.animations.find(c => c.name === n);
     mixer.stopAllAction(); mixer.clipAction(clip).play(); t = 0;
-    if (hoch !== (n === 'Sprung')) {
+    const v = n === 'Schlag' || n === 'Tritt' ? .4 : 0;
+    if (hoch !== n.includes('Sprung') || vorn !== v) {
       const w = Math.atan2(cam.position.x - orbit.target.x, cam.position.z - orbit.target.z) * 180 / Math.PI;
-      hoch = !hoch; blick(w);
+      hoch = n.includes('Sprung'); vorn = v; blick(w);
     }
     $('zeit').max = Math.round(clip.duration * FPS);
     for (const b of $('aktionen').children) b.setAttribute('aria-pressed', b.dataset.n === n);
@@ -130,10 +234,9 @@ try {
   const schalter = (id, f) => $(id).onclick = e => { const an = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', an); f(an); };
   let tempo = 1;
   schalter('langsam', an => tempo = an ? .25 : 1);
-  schalter('knochen', an => {
-    skelett.visible = an;
-    gltf.scene.traverse(o => { if (o.isMesh) { o.material.transparent = an; o.material.opacity = an ? .35 : 1; o.material.depthWrite = !an; o.material.needsUpdate = true; } });
-  });
+  const durchsichtig = an => { for (const o of teileListe) for (const m of [o.userData.echt, o.userData.toon]) { m.transparent = an; m.opacity = an ? .35 : 1; m.depthWrite = !an; m.needsUpdate = true; } };
+  schalter('knochen', an => { skelett.visible = an; durchsichtig(an); look(); });
+  schalter('anime', an => { anime = an; look(); });
   document.querySelectorAll('[data-blick]').forEach(b => b.onclick = () => blick(+b.dataset.blick));
 
   let gesetzt = false;
@@ -144,6 +247,7 @@ try {
   });
   groesse.observe($('bild'));
   setze(laeuft); starte('Idle');
+  const huefte = gltf.scene.getObjectByName('Hips');
   let vorher = performance.now();
   renderer.setAnimationLoop(jetzt => {
     const dt = Math.min(.1, (jetzt - vorher) / 1000); vorher = jetzt;
@@ -152,7 +256,11 @@ try {
     mixer.setTime(Math.min(t, Math.max(0, clip.duration - 1e-4)));
     const b = Math.round(t * FPS); if (laeuft || +$('zeit').value !== b) $('zeit').value = b;
     $('nr').textContent = 'Bild ' + b;
-    orbit.update(); renderer.render(scene, cam);
+    gltf.scene.updateMatrixWorld(true);
+    const soll = clip.name === 'Anime-Sprung' ? Math.max(0, huefte.getWorldPosition(v3).y - 1.3) * .8 : 0;
+    orbit.target.y += soll - folgt; cam.position.y += soll - folgt; folgt = soll;
+    orbit.update();
+    effekte(t * FPS); renderer.render(scene, cam);
   });
 } catch (e) {
   $('laden').hidden = false;

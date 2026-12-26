@@ -365,7 +365,7 @@ def pose(P):
     for s, e in ((1, '.L'), (-1, '.R')):
         haenge('Shoulder'+e, RZ(-s*P['sv'+e]) @ RY(-s*P['sh'+e]))
         haenge('UpperArm'+e)
-        a = pos['UpperArm'+e]; k = P['ik']
+        a = pos['UpperArm'+e]; k = P.get('ik'+e, P['ik'])
         # locker haengend (Vorwaertskinematik)
         U = G['Chest'] @ RX(P['as'+e]) @ RY(s*P['ad'+e]); Lo = U @ RZ(-s*P['ae'+e]); H = Lo
         if k > 0:
@@ -400,7 +400,7 @@ def pose(P):
         # Nullpunkt = Fussmitte unter dem Knoechel
         ziel = Vector((P['fx'+e], P['fy'+e], P['fz'+e])) + RZ(fw) @ (dreh + RX(fp) @ (kn-dreh))
         pol = RZ(fw*.7+P['hz']*.3) @ Vector((s*P['kp'+e], -1, 0))
-        if P['fz'+e] > .3: pol += Vector((0, 0, 1))
+        pol += Vector((0, 0, max(0, min(1, (P['fz'+e]-.2)/.2))))
         m, end, _, _ = zweiknochen(h, ziel, (KNIE-HUEFTE).length, (KNOECHEL-KNIE).length, pol)
         MAXFEHLER[0] = max(MAXFEHLER[0], (end-ziel).length)
         d1, d2 = (m-h).normalized(), (end-m).normalized()
@@ -411,7 +411,12 @@ def pose(P):
         haenge('LowerLeg'+e); G['LowerLeg'+e] = spalten(xx, (-d2).cross(xx), -d2)
         haenge('Foot'+e); G['Foot'+e] = F_
         haenge('Toes'+e, RX(-P['zeh'+e]))
-    return G, pos['Hips'] - KOPF['Hips']
+    huefte = pos['Hips']
+    if P.get('salto'):                      # ganze Figur um den Schwerpunkt drehen
+        R = RX(P['salto']); mitte = huefte + G['Hips'] @ Vector((0, 0, .10))
+        huefte = mitte + R @ (huefte - mitte)
+        G = {b: (m if b == 'Root' else R @ m) for b, m in G.items()}
+    return G, huefte - KOPF['Hips']
 
 GRUND = dict(hz=0, hx=0, hy=0, px=0, py=0, pz=.935, cz=0, cx=0, cy=0, kz=0, kx=0, ik=0)
 for s, e in ((1, '.L'), (-1, '.R')):
@@ -451,7 +456,7 @@ def idle(f):
             'sh.L': 1.2*a, 'sh.R': 1.2*a, 'ad.L': 77-1.2*a, 'ad.R': 77-1.2*a, 'ae.L': 15+2*a, 'ae.R': 15+2*a}
 
 def gehen(f):
-    p = f/26; P = {}; w = 2*math.pi*p; T = .31
+    p = f/22; P = {}; w = 2*math.pi*p; T = .36
     for e, q, s in (('.L', p % 1, 1), ('.R', (p+.5) % 1, -1)):
         if q < .6: y = -T + 2*T*q/.6; lift = 0
         else:
@@ -460,9 +465,9 @@ def gehen(f):
             y = h[0]*T + h[1]*m + h[2]*-T + h[3]*m; lift = .040*math.sin(math.pi*x**.8)
         fp = kurve(q, [(0, -18), (.11, 0), (.34, 0), (.60, 48), (.70, 42), (.90, -16), (1, -18)])
         P.update({'fy'+e: y, 'fz'+e: lift, 'fp'+e: fp, 'fx'+e: s*.075, 'fw'+e: s*5, 'zeh'+e: max(0, fp)*(1 if q <= .6 else max(0, 1-(q-.6)/.30))})
-        P['as'+e] = 26*math.cos(w+(0 if s > 0 else math.pi)-.15) + 3
-        P['ae'+e] = 24 - 12*math.cos(w+(0 if s > 0 else math.pi)-.5); P['ad'+e] = 79
-    P.update(pz=.914-.016*math.cos(2*w-.3), px=.016*math.sin(w), hz=-7*math.cos(w), cz=14*math.cos(w-.1), hy=2.5*math.sin(w), cy=-3*math.sin(w), cx=4, kx=1)
+        P['as'+e] = 37*math.cos(w+(0 if s > 0 else math.pi)-.15) + 2
+        P['ae'+e] = 34 - 20*math.cos(w+(0 if s > 0 else math.pi)-.5); P['ad'+e] = 79
+    P.update(pz=.900-.026*math.cos(2*w-.3), px=.016*math.sin(w), hz=-10*math.cos(w), cz=22*math.cos(w-.1), hy=2.5*math.sin(w), cy=-3*math.sin(w), cx=8, kx=3)
     return P
 
 # Sprung auf der Stelle. Flug = Wurfparabel mit 9,81 m/s2, Abdruck und Landung passen im Tempo dazu.
@@ -493,6 +498,53 @@ def sprung(f):
         P['faust'+e] = k((0, .22), (12, .6), (AB, .1), (LAND, .1), (40, .3), (55, .22), (ENDE, .22))
     return P
 
+def spur(f, *p):
+    """Wie kurve, aber mit Art der Beschleunigung je Abschnitt: w weich, l gleichmaessig,
+    hart = schneller werdend, aus = schnell los und ausrollen, fall = Sturz."""
+    for a, b in zip(p, p[1:]):
+        if a[0] <= f <= b[0]:
+            x = (f-a[0])/(b[0]-a[0]); art = b[2] if len(b) > 2 else 'w'
+            x = {'w': weich(x), 'l': x, 'hart': x**1.7, 'aus': 1-(1-x)**2.4, 'fall': x**2.4}[art]
+            return a[1] + (b[1]-a[1])*x
+    return p[-1][1]
+
+# Anime-Sprung: tiefe Hocke, Abschuss in 3 Bildern, Salto, Schweben, Landung auf Fuss, Knie und Faust
+def anime_sprung(f):
+    k = lambda *p: spur(f, *p)
+    pz = k((0, .926), (5, .945), (12, .50), (17, .465, 'l'), (20, 1.0, 'hart'), (27, 2.70, 'aus'), (32, 2.85, 'aus'),
+           (44, .60, 'fall'), (46, .402, 'aus'), (50, .426), (60, .426, 'l'), (76, .926), (82, .926))
+    luft = 20 < f < 44
+    zittern = .9*(-1)**f if 13 <= f <= 17 else 0
+    P = dict(pz=pz, py=k((0, 0), (12, .11), (17, .11), (20, -.06), (40, -.06), (44, 0), (46, .03), (60, .03), (76, 0), (82, 0)),
+             salto=k((0, 0), (23, 0), (38, 360), (82, 360)),
+             hx=k((0, 0), (5, -4), (12, 42), (17, 46, 'l'), (20, -4), (25, -8), (29, 30), (36, 30), (40, 10), (44, 30), (46, 44), (60, 40, 'l'), (76, 0), (82, 0)),
+             cx=k((0, 1.2), (5, -5), (12, 32), (17, 35, 'l'), (20, -14), (25, -16), (29, 38), (36, 36), (40, -8), (44, 22), (46, 32), (60, 28, 'l'), (76, 1.2), (82, 1.2)) + zittern,
+             cz=k((0, 0), (36, 0), (40, -26), (44, 22), (60, 20, 'l'), (74, 0), (82, 0)),
+             kx=k((0, 0), (12, 12), (17, -4), (20, -28), (25, -22), (29, 48), (36, 42), (40, 20), (44, 30), (46, 44), (54, 42), (57, -6, 'aus'), (66, -2), (76, 0), (82, 0)))
+    hoch = max(0, pz-1.0) if luft else 0
+    P['fz.L'] = hoch + k((0, 0), (22, 0), (28, .50), (36, .48), (41, .30), (44, 0), (66, 0), (71, .05), (75, 0), (82, 0))
+    P['fz.R'] = hoch + k((0, 0), (22, 0), (28, .50), (36, .48), (41, .10), (44, 0), (60, 0), (65, .05), (70, 0), (82, 0))
+    P['fy.L'] = k((0, 0), (22, 0), (28, -.30), (36, -.30), (41, -.30), (44, -.20), (66, -.20), (75, 0), (82, 0))
+    P['fy.R'] = k((0, 0), (22, 0), (28, -.30), (36, -.28), (41, .20), (44, .36), (60, .36), (70, 0), (82, 0))
+    P['fx.L'] = k((0, .105), (36, .105), (43, .17), (66, .17), (75, .105), (82, .105))
+    P['fx.R'] = k((0, -.105), (36, -.105), (43, -.13), (60, -.13), (70, -.105), (82, -.105))
+    P['fp.L'] = k((0, 0), (17, 0), (20, 50), (24, 65), (30, 30), (40, 20), (44, 0), (82, 0))
+    P['fp.R'] = k((0, 0), (17, 0), (20, 50), (24, 65), (30, 30), (40, 45), (44, 72), (60, 72), (70, 0), (82, 0))
+    for e in ('.L', '.R'): P['zeh'+e] = P['fp'+e] * (k((20, 1), (23, -.1), (40, -.1), (44, 1)) if luft else 1)
+    vor = ((0, 0), (5, -16), (12, 78), (17, 86, 'l'), (20, -158, 'aus'), (25, -168), (29, -62), (36, -58))
+    P['as.L'] = k(*vor, (41, 40), (44, 88, 'aus'), (47, 118, 'aus'), (60, 112, 'l'), (76, 0), (82, 0))
+    P['as.R'] = k(*vor, (41, -178), (44, -80), (60, -80), (76, 0), (82, 0))
+    beuge = ((0, 15), (12, 20), (17, 18), (20, 12), (25, 8), (29, 105), (36, 100))
+    P['ae.L'] = k(*beuge, (41, 25), (46, 8), (60, 12), (76, 15), (82, 15))
+    P['ae.R'] = k(*beuge, (41, 70), (44, 20), (76, 15), (82, 15))
+    P['ad.L'] = k((0, 77), (12, 66), (20, 78), (36, 76), (41, 40), (46, 48), (60, 50), (76, 77), (82, 77))
+    P['ad.R'] = k((0, 77), (12, 66), (20, 78), (36, 76), (76, 77), (82, 77))
+    P['ik.L'] = 0; P['ik.R'] = k((0, 0), (41, 0), (44, 1), (60, 1), (67, 0), (82, 0))
+    P.update({'ax.R': -.13, 'ay.R': -.40, 'az.R': .122, 'pol.R': .6, 'roll.R': 40})
+    P['faust.L'] = k((0, .22), (12, .75), (17, .9), (20, .05), (28, .9), (36, .9), (44, .12), (60, .12), (76, .22), (82, .22))
+    P['faust.R'] = k((0, .22), (12, .75), (17, .9), (20, .05), (28, .9), (41, 1), (60, 1), (76, .22), (82, .22))
+    return P
+
 # Kampfhaltung: links vorn
 WACHE = {'ik': 1, 'hz': -32, 'cz': -8, 'cx': 7, 'px': 0, 'py': .01, 'pz': .865, 'kx': 5, 'kz': -4,
          'faust.L': 1, 'faust.R': 1, 'ax.L': .115, 'ay.L': -.36, 'az.L': 1.44, 'ax.R': -.065, 'ay.R': -.235, 'az.R': 1.43,
@@ -505,34 +557,45 @@ def keys(liste):
     def fn(f):
         for (a, _, A), (b, art, B) in zip(voll, voll[1:]):
             if a <= f <= b:
-                x = (f-a)/(b-a); x = {'w': weich(x), 'hart': x**1.6, 'aus': 1-(1-x)**2.2}[art]
+                x = (f-a)/(b-a); x = {'w': weich(x), 'hart': x**1.6, 'aus': 1-(1-x)**2.2, 'l': x}[art]
                 return {k: A[k]+(B[k]-A[k])*x for k in A}
         return voll[-1][2]
     return fn, voll[-1][0]
 
 schlag = keys([
     (0, 'w', None),
-    (5, 'w', {'py': .03, 'pz': .855, 'hz': -28, 'cz': -4, 'ay.L': -.32, 'az.L': 1.41}),
-    (8, 'hart', {'py': -.055, 'pz': .855, 'hz': -42, 'cz': -22, 'cx': 9, 'ax.L': .0, 'ay.L': -.90, 'az.L': 1.49, 'roll.L': 85, 'sv.L': 16, 'fp.R': 30, 'zeh.R': 30}),
-    (10, 'aus', {'py': -.06}),
-    (15, 'w', {'py': -.03, 'hz': -40, 'cz': -12, 'ax.L': .115, 'ay.L': -.40, 'az.L': 1.45, 'roll.L': 15, 'sv.L': 0, 'ay.R': -.20, 'az.R': 1.40}),
-    (18, 'hart', {'py': -.12, 'pz': .84, 'hz': 22, 'cz': 34, 'cx': 12, 'ax.R': .02, 'ay.R': -.98, 'az.R': 1.48, 'roll.R': 85, 'sv.R': 18, 'ax.L': .10, 'ay.L': -.33,
-                  'fw.R': -12, 'fp.R': 48, 'zeh.R': 48, 'kz': 0}),
-    (21, 'aus', {'py': -.125, 'cz': 36}),
-    (32, 'w', None), (40, 'w', None)])
+    (4, 'w', {'py': .07, 'pz': .83, 'hz': -24, 'cz': 4, 'ay.L': -.27, 'az.L': 1.36}),
+    (6, 'hart', {'py': -.09, 'pz': .825, 'hz': -46, 'cz': -32, 'cx': 13, 'ax.L': 0, 'ay.L': -1.0, 'az.L': 1.44, 'roll.L': 85, 'sv.L': 20, 'fp.R': 36, 'zeh.R': 36}),
+    (9, 'aus', {'py': -.10, 'cz': -35}),
+    # weit ausholen, tief gehen
+    (14, 'aus', {'py': .10, 'pz': .72, 'hz': -58, 'cz': -34, 'cx': 16, 'kz': 6, 'ax.L': .06, 'ay.L': -.42, 'az.L': 1.30, 'roll.L': 15, 'sv.L': 4,
+                 'ax.R': -.30, 'ay.R': .20, 'az.R': 1.08, 'pol.R': 1.0, 'fp.R': 10, 'zeh.R': 10}),
+    (17, 'l', {'py': .115, 'pz': .705, 'cz': -37, 'fz.L': .05, 'fy.L': -.26}),
+    # Ausfallschritt und Gerade in 2 Bildern, danach stehen lassen
+    (19, 'hart', {'py': -.30, 'pz': .72, 'hz': 32, 'cz': 42, 'cx': 20, 'cy': 4, 'kz': 0, 'fz.L': 0, 'fy.L': -.60, 'fw.R': -8, 'fp.R': 52, 'zeh.R': 52,
+                  'ax.R': 0, 'ay.R': -1.5, 'az.R': 1.40, 'roll.R': 85, 'sv.R': 22, 'pol.R': .45, 'ax.L': .20, 'ay.L': -.36, 'az.L': 1.10}),
+    (21, 'aus', {'py': -.325, 'cz': 46}),
+    (28, 'l', {'py': -.32, 'cz': 44}),
+    (33, 'w', {'py': -.10, 'pz': .82, 'hz': -8, 'cz': 4, 'cx': 10, 'fz.L': .05, 'fy.L': -.38, 'ax.R': -.09, 'ay.R': -.36, 'az.R': 1.38, 'roll.R': 20, 'sv.R': 4,
+               'ax.L': .13, 'ay.L': -.42, 'az.L': 1.36}),
+    (38, 'w', None), (44, 'w', None)])
 
 tritt = keys([
     (0, 'w', None),
-    (5, 'w', {'pz': .845, 'py': -.03, 'fp.R': 34, 'zeh.R': 34}),
-    (11, 'w', {'pz': .885, 'py': -.17, 'px': .055, 'hz': -6, 'cz': -14, 'cx': 10, 'fx.R': -.09, 'fy.R': -.36, 'fz.R': .52, 'fp.R': 8, 'zeh.R': -15, 'fw.R': -3,
-                'ay.L': -.45, 'ay.R': -.36, 'hx': 4}),
-    (14, 'hart', {'pz': .895, 'py': -.20, 'hz': 14, 'hx': 16, 'cx': 0, 'cz': -24, 'fx.R': -.03, 'fy.R': -1.06, 'fz.R': .92, 'fp.R': -62, 'zeh.R': -30,
-                  'fw.L': 4, 'ax.R': -.24, 'ay.R': -.20, 'az.R': 1.22, 'ay.L': -.46}),
-    (17, 'aus', {'py': -.205, 'hx': 17}),
-    (22, 'w', {'pz': .88, 'py': -.17, 'hz': -8, 'hx': 4, 'cx': 9, 'cz': -12, 'fy.R': -.38, 'fz.R': .48, 'fp.R': 5, 'zeh.R': 0, 'fw.L': -10, 'ax.R': -.09, 'ay.R': -.34, 'az.R': 1.40}),
-    (31, 'w', None), (40, 'w', None)])
+    (5, 'w', {'pz': .76, 'py': .07, 'cx': 16, 'cz': -20, 'hz': -42, 'fp.R': 24, 'zeh.R': 24}),
+    (7, 'l', {'pz': .75, 'py': .075}),
+    (10, 'hart', {'pz': .91, 'py': -.20, 'px': .055, 'hz': -4, 'cz': -10, 'cx': 14, 'fx.R': -.09, 'fy.R': -.42, 'fz.R': .66, 'fp.R': 10, 'zeh.R': -15, 'fw.R': -3,
+                  'ay.L': -.48, 'ay.R': -.40, 'hx': -6}),
+    (12, 'hart', {'pz': .935, 'py': -.24, 'hz': 20, 'hx': -14, 'cx': -8, 'cz': -34, 'kx': 2, 'fx.R': -.02, 'fy.R': -1.02, 'fz.R': 1.17, 'fp.R': -72, 'zeh.R': -32,
+                  'fw.L': 14, 'fp.L': 14, 'zeh.L': 14, 'ax.R': -.42, 'ay.R': .12, 'az.R': 1.12, 'ay.L': -.46, 'az.L': 1.40}),
+    (14, 'aus', {'py': -.25, 'hx': -15}),
+    (20, 'l', {'py': -.25, 'hx': -14}),
+    (25, 'w', {'pz': .86, 'py': -.17, 'hz': -8, 'hx': 2, 'cx': 11, 'cz': -12, 'kx': 5, 'fy.R': -.36, 'fz.R': .46, 'fp.R': 5, 'zeh.R': 0, 'fw.L': -8, 'fp.L': 0, 'zeh.L': 0,
+               'ax.R': -.09, 'ay.R': -.34, 'az.R': 1.38}),
+    (32, 'w', {**{a: WACHE[a] for a in WACHE}, 'pz': .82, 'hx': 0, 'fz.R': 0}),
+    (38, 'w', None), (44, 'w', None)])
 
-schreibe('Idle', 72, idle); schreibe('Gehen', 26, gehen); schreibe('Sprung', ENDE, sprung)
+schreibe('Idle', 72, idle); schreibe('Gehen', 22, gehen); schreibe('Sprung', ENDE, sprung); schreibe('Anime-Sprung', 82, anime_sprung)
 schreibe('Schlag', schlag[1], schlag[0]); schreibe('Tritt', tritt[1], tritt[0])
 print('groesster Abstand Fuss/Ziel (m):', round(MAXFEHLER[0], 4))
 
