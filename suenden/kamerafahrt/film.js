@@ -1,0 +1,6 @@
+const{chromium}=require('playwright'),fs=require('fs'),http=require('http'),p=require('path');const M={'.js':'text/javascript','.html':'text/html','.svg':'image/svg+xml','.png':'image/png'};
+const nur=process.argv[2]&&process.argv[2].split(',').map(Number);
+(async()=>{const s=http.createServer((q,r)=>{const f=p.join(__dirname,p.basename(q.url));fs.existsSync(f)?(r.setHeader('content-type',M[p.extname(f)]||'text/plain'),r.end(fs.readFileSync(f))):(r.statusCode=404,r.end())}).listen(0);await new Promise(r=>s.once('listening',r));
+fs.mkdirSync(__dirname+'/f',{recursive:true});const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const L=nur?nur.map(t=>Math.round(t*120)):[...Array(1200).keys()],J=nur?1:3;
+await Promise.all([...Array(J).keys()].map(async j=>{const g=await b.newPage({viewport:{width:1080,height:1080}});g.on('pageerror',e=>console.log('Error',e.message));await g.goto(`http://localhost:${s.address().port}/szene.html`);await g.waitForFunction('window.fertig',null,{timeout:60000});
+for(let i=j;i<L.length;i+=J){const d=await g.evaluate(t=>bild(t),L[i]/120);fs.writeFileSync(`${__dirname}/f/${nur?'t'+i:String(L[i]).padStart(4,'0')}.jpg`,Buffer.from(d.split(',')[1],'base64'))}}));await b.close();s.close()})()
