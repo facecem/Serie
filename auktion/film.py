@@ -238,7 +238,10 @@ def saallicht(k=1):
     for x in(-6.4,-3.4,3.4,6.4):L.append(light('SPOT',(x,6.7,1.12),(x*.98,8,6),(150 if abs(x)>4 else 80)*k,(1,.045,.03),spot_size=1.2,spot_blend=1,shadow_soft_size=.2))
     L.append(light('AREA',(-7,1,6),(0,5,3),90*k,(1,.07,.05),size=4));L.append(light('AREA',(7,1,6),(0,5,3),90*k,(1,.07,.05),size=4))
     return [(l,l.data.energy) for l in L]
+# Hochformat: je Szene Brennweiten-Faktor, Verschiebung rechts/oben
+HOCH={'s1':(1,.085,0),'s2':(1.18,0,0),'s5':(1.04,0,0),'s6':(1,.05,0),'s7':(.88,.045,0),'s8':(1.12,0,.015)}.get(SH,(1,0,0)) if H>W else (1,0,0)
 def cam(loc,to,lens=47,fs=1.2,foc=None,roll=0):
+    lens*=HOCH[0];C.data.shift_x,C.data.shift_y=HOCH[1:]
     C.location=loc;q=(V(to)-V(loc)).to_track_quat('-Z','Y');C.rotation_euler=q.to_euler();C.rotation_euler.rotate_axis('Z',roll);C.data.lens=lens;C.data.dof.use_dof=True;C.data.dof.aperture_fstop=fs;C.data.dof.focus_distance=foc if isinstance(foc,(int,float)) else (V(foc or to)-V(loc)).length
 C=bpy.data.objects.new('c',bpy.data.cameras.new('c'));col.objects.link(C);sc.camera=C;C.data.clip_start=.01
 handheld=lambda t:V((.012*sin(t*.9)+.006*sin(t*2.1),0,.010*sin(t*1.1+1)))

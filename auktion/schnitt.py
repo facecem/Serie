@@ -31,8 +31,9 @@ def look(col,mono,end,fin,hell=''):
     if mono:
         en='+'.join(f'between(n,{a},{b-1})' for a,b in mono);m=f",colorchannelmixer=rr=.72:rg=.6:rb=.1:gr=.70:gg=.6:gb=.1:br=.69:bg=.6:bb=.13:enable='{en}'"
     return f"{UP},{RGB}{hell}{m},unsharp=5:5:0.45,format=gbrp,split[a][b];[b]curves=all='0/0 0.5/0 1/1',scale=480:270,gblur=sigma=9,scale=1920:1080,format=gbrp[g];[a][g]blend=all_mode=screen:all_opacity=.55,rgbashift=rh=1:bh=-1,vignette=PI/5.2,format=yuv444p,noise=c0s=6:c0f=t+u,fade=t=in:st=0:d={fin},fade=t=out:st={end-0.5}:d=0.5"
-def bau(name,frames,ton,mono=None,hoch=False,fin=.5):
+def bau(name,frames,ton,mono=None,hoch=False,fin=.5,nativ=False):
     d=seq(name,frames);T=len(frames)/FPS;v=look(RGB,mono,T,fin,heller(frames))
+    if nativ:v=v.replace('scale=1920:1080','scale=1080:1920').replace('scale=480:270','scale=270:480')  # Bilder sind schon hochkant gerendert
     if hoch:
         # 4:5-Ausschnitt, oben/unten weich und dunkel verlaengert; Mitte je Szene
         cx={1:.52,2:.5,3:.5,4:.5,5:.5,6:.53,7:.56,8:.5};ex='';starts=[i for i in range(len(frames)) if i==0 or shot(frames[i])!=shot(frames[i-1])]+[len(frames)]
@@ -47,3 +48,4 @@ if '1' in W:bau('Auktion_1_Langfassung',lang,'lang.wav')
 if '2' in W:bau('Auktion_2_Kurz_12s',kurz,'kurz.wav',fin=.12)
 if '3' in W:bau('Auktion_3_Schwarzweiss_bis_zum_Herz',lang,'lang.wav',mono=[(0,cut[2]),(cut[5],cut[6])])
 if '4' in W:bau('Auktion_4_TikTok_9x16',lang,'lang.wav',hoch=True)
+if '5' in W:bau('Auktion_5_Langfassung_9x16',lang,'lang.wav',nativ=True)  # BILDER = Ordner von hoch.sh
