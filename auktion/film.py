@@ -79,7 +79,12 @@ def kegel(top,bot,r0,r1,c=(1,.62,.42)):   # Lichtkegel ohne Volumen-Rendering
     tc=N('ShaderNodeTexCoord');sx=N('ShaderNodeSeparateXYZ');K(tc.outputs['Object'],sx.inputs[0]);mr=N('ShaderNodeMapRange');mr.inputs[1].default_value=0;mr.inputs[2].default_value=L;mr.inputs[3].default_value=.12;mr.inputs[4].default_value=1;K(sx.outputs[2],mr.inputs[0])
     m1=N('ShaderNodeMath');m1.operation='MULTIPLY';K(pw.outputs[0],m1.inputs[0]);K(mr.outputs[0],m1.inputs[1])
     nz=N('ShaderNodeTexNoise');nz.inputs['Scale'].default_value=.9;mp=N('ShaderNodeMapping');K(tc.outputs['Object'],mp.inputs[0]);K(mp.outputs[0],nz.inputs['Vector']);m3=N('ShaderNodeMath');m3.operation='MULTIPLY';K(m1.outputs[0],m3.inputs[0]);K(nz.outputs[0],m3.inputs[1])
-    m2=N('ShaderNodeMath');m2.operation='MULTIPLY';m2.inputs[1].default_value=.2;K(m3.outputs[0],m2.inputs[0]);K(m2.outputs[0],em.inputs[1]);K(tr.outputs[0],ad.inputs[0]);K(em.outputs[0],ad.inputs[1]);K(ad.outputs[0],o.inputs[0])
+    m2=N('ShaderNodeMath');m2.operation='MULTIPLY';m2.inputs[1].default_value=.2;K(m3.outputs[0],m2.inputs[0])
+    if SH in('s5','s8'):      # nur die vordere Kegelhaelfte leuchtet, sonst schneidet die hintere durch den Sockel
+        inv=N('ShaderNodeMath');inv.operation='SUBTRACT';inv.inputs[0].default_value=1;K(g.outputs['Backfacing'],inv.inputs[1]);dp=N('ShaderNodeMath');dp.operation='MULTIPLY';dp.inputs[1].default_value=2;K(inv.outputs[0],dp.inputs[0])
+        vo=N('ShaderNodeMath');vo.operation='MULTIPLY';K(m2.outputs[0],vo.inputs[0]);K(dp.outputs[0],vo.inputs[1]);K(vo.outputs[0],em.inputs[1])
+    else:K(m2.outputs[0],em.inputs[1])
+    K(tr.outputs[0],ad.inputs[0]);K(em.outputs[0],ad.inputs[1]);K(ad.outputs[0],o.inputs[0])
     me=grid(lambda u,v:(mix(r1,r0,v)*cos(u*2*pi),mix(r1,r0,v)*sin(u*2*pi),v*L),64,1);x=obj('kegel',me,m,bot);x.rotation_euler=(top-bot).to_track_quat('Z','Y').to_euler()
     for a in('visible_diffuse','visible_glossy','visible_transmission','visible_shadow','visible_volume_scatter'):setattr(x,a,False)
     x['k']=1;return x,m2.inputs[1],mp.inputs['Location']
