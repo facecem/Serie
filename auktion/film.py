@@ -216,6 +216,9 @@ def publikum(front=False,rows=7,gap=.62,p=.68,frei=1.35):
             o=obj('k',body,None,(0,0,0),True,E);o.scale=(1.08,.7,1);o=obj('k',sm_,None,(0,0,.7),True,E);o.scale=(.125,.148,.175)
             for q in(-1,1):tube([(q*.3,0,.2),(q*.36,.08,-.12),(q*.2,.34,-.3)],.075,DARK,E) if not(q==s and pick<p) else None
             if front:
+                for q in(-1,1):
+                    if q==s and pick<p:continue
+                    g=obj('hand',glove,None,(q*.155,.40,-.335),True,E);g.scale=(.062,.085,.055);g.rotation_euler=(-.55,0,q*.45)
                 f=obj('hemd',st,None,(0,.232,.02),False,E);f.rotation_euler=(-.05,0,0);box((.035,.01,.26),(0,.245,.2),PAD,.006,E)
             if pick<p and (abs(x)>frei or row==0 and front):
                 A=empty((s*.3,0,.2),E);hd=V((s*.07,.14,ln));tube([(0,0,0),hd*.5+V((s*.06,-.02,-.02)),hd],.066,DARK,A,[1.15,1,.8]);g=obj('hand',glove,None,hd,True,A);g.scale=(.055,.05,.065)
