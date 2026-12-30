@@ -49,3 +49,4 @@ if '2' in W:bau('Auktion_2_Kurz_12s',kurz,'kurz.wav',fin=.12)
 if '3' in W:bau('Auktion_3_Schwarzweiss_bis_zum_Herz',lang,'lang.wav',mono=[(0,cut[2]),(cut[5],cut[6])])
 if '4' in W:bau('Auktion_4_TikTok_9x16',lang,'lang.wav',hoch=True)
 if '5' in W:bau('Auktion_5_Langfassung_9x16',lang,'lang.wav',nativ=True)  # BILDER = Ordner von hoch.sh
+if '6' in W:bau('Auktion_6_Kurz_12s_9x16',kurz,'kurz.wav',fin=.12,nativ=True)  # BILDER = Ordner von hoch.sh; Ton ungeschnitten
