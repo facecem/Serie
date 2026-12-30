@@ -191,14 +191,16 @@ def scherben():
     g=lathe(KUP,72);cs=[];rr=random.Random(8)
     for i in range(80):
         a=rr.uniform(0,2*pi);k=rr.choice(KUP);z=rr.uniform(0,1.85);r=.8 if z<1.05 else math.sqrt(max(0,.64-(z-1.05)**2));cs.append(V((r*cos(a),r*sin(a),z)))
-    b=bmesh.new();b.from_mesh(g);bmesh.ops.remove_doubles(b,verts=b.verts,dist=.0001);bmesh.ops.triangulate(b,faces=b.faces);bmesh.ops.subdivide_edges(b,edges=b.edges,cuts=2,use_grid_fill=True);bmesh.ops.triangulate(b,faces=b.faces)
-    gr={}
-    for f in b.faces:c=f.calc_center_median();gr.setdefault(min(range(80),key=lambda i:(cs[i]-c).length),[]).append([v.co.copy() for v in f.verts])
-    R=[]
-    for i,fs in gr.items():
-        c=sum((sum(f,V())/3 for f in fs),V())/len(fs);vs=[];ix=[]
-        for f in fs:ix.append([len(vs)+j for j in range(3)]);vs+= [p-c for p in f]
-        me=bpy.data.meshes.new('s');me.from_pydata(vs,[],ix);x=bmesh.new();x.from_mesh(me);bmesh.ops.remove_doubles(x,verts=x.verts,dist=.0005);x.to_mesh(me);o=obj('scherbe',me,SPLIT,c+V((0,5,2.45)),False);q=o.modifiers.new('s','SOLIDIFY');q.thickness=.022;o.visible_shadow=False
+    b0=bmesh.new();b0.from_mesh(g);bmesh.ops.remove_doubles(b0,verts=b0.verts,dist=.0001);R=[]
+    for i,ci in enumerate(cs):      # glatte Bruchkanten: Kuppel an den Mittelebenen zu den Nachbarn schneiden
+        x=b0.copy()
+        for cj in sorted((q for q in cs if q is not ci),key=lambda q:(q-ci).length):
+            if not x.verts:break
+            if (cj-ci).length/2>max((v.co-ci).length for v in x.verts):break
+            bmesh.ops.bisect_plane(x,geom=x.verts[:]+x.edges[:]+x.faces[:],dist=1e-5,plane_co=(ci+cj)/2,plane_no=cj-ci,clear_outer=True)
+        if not x.faces:continue
+        c=sum((v.co for v in x.verts),V())/len(x.verts);bmesh.ops.translate(x,verts=x.verts,vec=-c)
+        me=bpy.data.meshes.new('s');x.to_mesh(me);x.free();o=obj('scherbe',me,SPLIT,c+V((0,5,2.45)),True);q=o.modifiers.new('s','SOLIDIFY');q.thickness=.022;q=o.modifiers.new('e','EDGE_SPLIT');q.split_angle=.6;o.visible_shadow=False
         d=(c-V((0,0,.95))).normalized();R.append((o,c+V((0,5,2.45)),d*rr.uniform(1.1,2.8)+V((rr.uniform(-.3,.3),-rr.uniform(.2,1.4),rr.uniform(.1,1.1))),[rr.uniform(-4,4) for _ in range(3)]))
     return R
 LEUTE=[];MENSCH=[]
